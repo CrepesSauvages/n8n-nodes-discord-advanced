@@ -35,6 +35,12 @@ describe('messageCreated', () => {
 		expect(accepts('messageCreated', data, { ignoreBots: false })).toBe(true);
 	});
 
+	it('devrait toujours ignorer les messages du bot lui-même', () => {
+		const own = { ...message, author: { id: 'bot', bot: true } };
+		expect(accepts('messageCreated', own)).toBe(false);
+		expect(accepts('messageCreated', own, { ignoreBots: false })).toBe(false);
+	});
+
 	it.each([
 		[0, true],
 		[19, true],

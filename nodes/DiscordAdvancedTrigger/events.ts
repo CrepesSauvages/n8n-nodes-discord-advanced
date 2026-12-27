@@ -40,7 +40,9 @@ export const EVENTS: Record<EventName, EventDefinition> = {
 		description: 'When a message is posted in a channel or thread',
 		dispatch: 'MESSAGE_CREATE',
 		dedupeKey: ({ id }) => id as string | undefined,
-		accepts: (data, { ignoreBots, includeSystem, pattern }) =>
+		// Les messages du bot relanceraient sans fin un workflow qui répond dans le même salon.
+		accepts: (data, { ignoreBots, includeSystem, pattern }, botUserId) =>
+			(data.author as IDataObject | undefined)?.id !== botUserId &&
 			(!ignoreBots || (isHuman(data.author) && !data.webhook_id)) &&
 			(includeSystem || ORDINARY_MESSAGE_TYPES.includes(data.type)) &&
 			(!pattern || (typeof data.content === 'string' && pattern.test(data.content))),
