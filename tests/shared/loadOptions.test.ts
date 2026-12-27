@@ -1,5 +1,11 @@
 import type { IN8nHttpFullResponse } from 'n8n-workflow';
-import { getChannels, getGuilds, searchChannels } from '../../nodes/shared/loadOptions';
+import {
+	getChannels,
+	getGuilds,
+	searchChannels,
+	searchForums,
+	searchThreadParents,
+} from '../../nodes/shared/loadOptions';
 import { fakeLoadOptions } from '../helpers/contexts';
 
 const requested = (request: ReturnType<typeof fakeLoadOptions>['request']) =>
@@ -95,6 +101,15 @@ describe('searchChannels', () => {
 		const { context: self } = context(guilds.slice(0, 1));
 		const { results } = await searchChannels.call(self, 'GÉNÉ');
 		expect(results).toEqual([{ name: '#général (Serveur 0)', value: '1' }]);
+	});
+
+	it.each([
+		['searchThreadParents', searchThreadParents, ['4', '1']],
+		['searchForums', searchForums, ['5', '6']],
+	])('devrait limiter %s aux bons types de salons', async (_name, search, ids) => {
+		const { context: self } = context(guilds.slice(0, 1));
+		const { results } = await search.call(self);
+		expect(results.map(({ value }) => value)).toEqual(ids);
 	});
 
 	it('devrait s’arrêter à 25 serveurs', async () => {

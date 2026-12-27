@@ -8,12 +8,19 @@ import {
 	type INodeType,
 	type INodeTypeDescription,
 } from 'n8n-workflow';
-import { searchChannels } from '../shared/loadOptions';
+import {
+	getChannels,
+	getGuilds,
+	searchChannels,
+	searchForums,
+	searchThreadParents,
+} from '../shared/loadOptions';
 import { message } from './resources/message';
+import { thread } from './resources/thread';
 import type { Resource } from './resources/types';
 
 /** Ajouter une ressource ne demande que de l'ajouter ici. */
-const resources: Resource[] = [message];
+const resources: Resource[] = [message, thread];
 
 /** `removeReaction` devient « Remove Reaction ». */
 const label = (value: string) =>
@@ -48,7 +55,7 @@ export class DiscordAdvanced implements INodeType {
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Sends and manages Discord messages',
+		description: 'Sends and manages Discord messages and threads',
 		defaults: { name: 'Discord Advanced' },
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
@@ -68,7 +75,10 @@ export class DiscordAdvanced implements INodeType {
 		],
 	};
 
-	methods = { listSearch: { searchChannels } };
+	methods = {
+		listSearch: { searchChannels, searchForums, searchThreadParents },
+		loadOptions: { getChannels, getGuilds },
+	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const output: INodeExecutionData[] = [];

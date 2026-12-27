@@ -7,6 +7,7 @@ import {
 import { parseEmoji } from '../../shared/emoji';
 import { idText, route } from '../../shared/http';
 import { discordApi } from '../../shared/nodeApi';
+import { channelField, readChannelId } from '../channel';
 import { messageFields, readMessageBody, readText } from '../messageBody';
 import type { Resource } from './types';
 
@@ -15,23 +16,7 @@ const showFor = (...operation: string[]) => ({
 });
 
 const properties: INodeProperties[] = [
-	{
-		displayName: 'Channel or Thread',
-		name: 'channelId',
-		type: 'resourceLocator',
-		default: { mode: 'list', value: '' },
-		required: true,
-		displayOptions: showFor('send', 'edit', 'removeReaction'),
-		modes: [
-			{
-				displayName: 'From List',
-				name: 'list',
-				type: 'list',
-				typeOptions: { searchListMethod: 'searchChannels', searchable: true },
-			},
-			{ displayName: 'By ID', name: 'id', type: 'string', placeholder: '1234567890123456789' },
-		],
-	},
+	channelField('Channel or Thread', 'searchChannels', showFor('send', 'edit', 'removeReaction')),
 	{
 		displayName: 'Message ID',
 		name: 'messageId',
@@ -69,10 +54,8 @@ const properties: INodeProperties[] = [
 	},
 ];
 
-/** `extractValue` : sans lui n8n rend l'objet du resourceLocator. */
 function channelPath(this: IExecuteFunctions, i: number): string {
-	const channelId = this.getNodeParameter('channelId', i, '', { extractValue: true });
-	return route`/channels/${channelId}/messages`;
+	return route`/channels/${readChannelId.call(this, i)}/messages`;
 }
 
 const messagePath = (context: IExecuteFunctions, i: number) =>

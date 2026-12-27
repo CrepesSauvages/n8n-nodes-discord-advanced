@@ -65,3 +65,9 @@ const channelSearch = (types: readonly number[]) =>
 
 /** Les salons où un message peut être envoyé directement. */
 export const searchChannels = channelSearch([0, 2, 5, 13]);
+
+/** Les salons où un fil peut être ouvert. */
+export const searchThreadParents = channelSearch([0, 5]);
+
+/** Forums et salons de médias : un post y est un fil. */
+export const searchForums = channelSearch([15, 16]);

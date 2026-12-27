@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { NodeOperationError } from 'n8n-workflow';
 import { DiscordAdvanced } from '../../nodes/DiscordAdvanced/DiscordAdvanced.node';
 import { channel, fakeExecute } from '../helpers/contexts';
@@ -60,8 +61,7 @@ describe('DiscordAdvanced', () => {
 		expect(error).toBeInstanceOf(NodeOperationError);
 		expect(error.message).toBe(text);
 		expect(error.context.itemIndex).toBe(0);
-		const everything = JSON.stringify(error, Object.getOwnPropertyNames(error));
-		expect(everything + error.stack + String(error.cause?.stack)).not.toContain('SECRET');
+		expect(inspect(error, { depth: Infinity })).not.toContain('SECRET');
 	});
 
 	it('devrait nommer l’item en erreur sinon', async () => {
@@ -88,5 +88,32 @@ describe('DiscordAdvanced', () => {
 			],
 		});
 		expect(properties.map(({ name }) => name)).not.toContain('description');
+	});
+
+	it('devrait exécuter une opération sur un fil', async () => {
+		const item = { resource: 'thread', operation: 'listActive', guildId: 'g' };
+		const body = { threads: [{ id: '1' }, { id: '2' }] };
+		const { context } = fakeExecute({ items: [item], responses: [{ statusCode: 200, body }] });
+		expect(await node.execute.call(context)).toEqual([
+			[
+				{ json: { id: '1' }, pairedItem: { item: 0 } },
+				{ json: { id: '2' }, pairedItem: { item: 0 } },
+			],
+		]);
+	});
+
+	it('devrait déclarer chaque méthode de liste utilisée par un champ', () => {
+		// Des noms en texte : ni le typage ni les tests de ressource ne voient un oubli.
+		const text = JSON.stringify(node.description.properties);
+		const used = (key: string) =>
+			[...text.matchAll(new RegExp(`"${key}":"(\\w+)"`, 'g'))].map(([, name]) => name);
+		for (const name of used('searchListMethod')) {
+			expect(node.methods.listSearch).toHaveProperty(name);
+		}
+		for (const name of used('loadOptionsMethod')) {
+			expect(node.methods).toHaveProperty(['loadOptions', name]);
+		}
+		expect(used('searchListMethod')).toContain('searchForums');
+		expect(used('loadOptionsMethod')).toContain('getGuilds');
 	});
 });
