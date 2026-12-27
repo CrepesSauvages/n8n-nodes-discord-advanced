@@ -120,9 +120,15 @@ describe('sendDiscordRequest', () => {
 		expect(error.message).toContain('This interaction has expired');
 	});
 
-	it('devrait garder le code Discord d’un 429', async () => {
+	it('devrait garder et afficher le code Discord d’un 429', async () => {
 		const error = await failure(429, { code: 20028, retry_after: 90 });
 		expect(error).toMatchObject({ status: 429, code: 20028 });
+		expect(error.message).toBe('Discord rate limit: retry after 90 seconds (Discord code 20028)');
+	});
+
+	it.each([undefined, 0])('ne devrait afficher aucun code sur un 429 de code %o', async (code) => {
+		const error = await failure(429, { code, retry_after: 90 });
+		expect(error.message).toBe('Discord rate limit: retry after 90 seconds');
 	});
 
 	it('devrait détailler un formulaire invalide', async () => {

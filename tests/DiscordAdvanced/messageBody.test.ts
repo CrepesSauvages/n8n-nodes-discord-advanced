@@ -82,7 +82,7 @@ describe('readMessageBody', () => {
 	});
 
 	it.each([
-		['sans texte, embeds gardés par défaut', { content: 'x' }, { content: 'x' }],
+		['texte seul, embeds gardés par défaut', { content: 'x' }, { content: 'x' }],
 		['embeds retirés', { embedsMode: 'remove' }, { embeds: [] }],
 		['embeds remplacés', { embedsMode: 'replace', embeds: embed }, { embeds: [embed] }],
 		[
@@ -91,11 +91,17 @@ describe('readMessageBody', () => {
 			{ content: 'x' },
 		],
 	])(
-		'devrait n’envoyer à la modification que les champs remplis : %s',
+		'devrait n’envoyer à la modification que les champs demandés : %s',
 		(_titre, params, fields) => {
 			expect(read(params, 'edit')).toEqual({ ...fields, allowed_mentions: { parse: ['users'] } });
 		},
 	);
+
+	it.each([[[]], ['[]']])('devrait refuser un remplacement par une liste vide (%o)', (embeds) => {
+		expect(() => read({ content: 'x', embedsMode: 'replace', embeds }, 'edit')).toThrow(
+			'Embeds is empty: choose "Remove" to remove the embeds',
+		);
+	});
 
 	it('devrait refuser une modification vide', () => {
 		expect(() => read({ content: ' ' }, 'edit')).toThrow('Choose at least one field to update');
@@ -114,6 +120,21 @@ describe('messageFields', () => {
 	it('devrait décrire texte, embeds et mentions, sans champ de réponse', () => {
 		expect(names('create')).toEqual(['content', 'embeds', 'allowedMentions']);
 		expect(names('edit')).toEqual(['content', 'embedsMode', 'embeds', 'allowedMentions']);
+	});
+
+	const field = (kind: BodyKind, name: string) =>
+		messageFields('r', ['o'], kind).find((property) => property.name === name);
+
+	it('devrait n’autoriser que les utilisateurs sur un node neuf', () => {
+		expect(field('create', 'allowedMentions')?.default).toEqual(['users']);
+		expect(field('edit', 'allowedMentions')?.default).toEqual(['users']);
+	});
+
+	it('devrait n’afficher les embeds à la modification que pour « Replace »', () => {
+		expect(field('edit', 'embeds')?.displayOptions?.show).toMatchObject({
+			embedsMode: ['replace'],
+		});
+		expect(field('create', 'embeds')?.displayOptions?.show).not.toHaveProperty('embedsMode');
 	});
 
 	it('devrait n’afficher les champs que pour les opérations demandées', () => {

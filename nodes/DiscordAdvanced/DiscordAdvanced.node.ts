@@ -85,7 +85,10 @@ export class DiscordAdvanced implements INodeType {
 				// Le message seul : une erreur HTTP brute contient le token.
 				const text = (error as Error).message;
 				if (!this.continueOnFail()) {
-					throw new NodeOperationError(this.getNode(), text, { itemIndex: i });
+					const failure = new NodeOperationError(this.getNode(), text, { itemIndex: i });
+					// n8n remplace un texte contenant ECONNRESET, etc. par un conseil de réessai, risqué pour un POST.
+					failure.message = text;
+					throw failure;
 				}
 				output.push({ json: { error: text }, pairedItem });
 			}

@@ -14,6 +14,18 @@ interface Named {
 	name: string;
 }
 
+async function guildChannels(
+	this: ILoadOptionsFunctions,
+	guildId: string,
+	types: readonly number[],
+): Promise<Named[]> {
+	const channels = (await discordApi.call(this, {
+		method: 'GET',
+		path: route`/guilds/${guildId}/channels`,
+	})) as Array<Named & { type: number }>;
+	return channels.filter(({ type }) => types.includes(type));
+}
+
 export async function getGuilds(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 	// shortcut: première page seulement (200 serveurs), paginer si un bot en dépasse autant.
 	const guilds = (await discordApi.call(this, {
@@ -26,12 +38,8 @@ export async function getGuilds(this: ILoadOptionsFunctions): Promise<INodePrope
 export async function getChannels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 	const guildId = this.getCurrentNodeParameter('guildId');
 	if (typeof guildId !== 'string' || guildId === '' || guildId === 'all') return [];
-	const channels = (await discordApi.call(this, {
-		method: 'GET',
-		path: route`/guilds/${guildId}/channels`,
-	})) as Array<Named & { type: number }>;
+	const channels = await guildChannels.call(this, guildId, LISTENABLE_TYPES);
 	return channels
-		.filter(({ type }) => LISTENABLE_TYPES.includes(type))
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map(({ id, name }) => ({ name: `#${name}`, value: id }));
 }
@@ -43,13 +51,8 @@ const channelSearch = (types: readonly number[]) =>
 		const guilds = (await getGuilds.call(this)).slice(0, 25);
 		const perGuild = await Promise.all(
 			guilds.map(async (guild) => {
-				const channels = (await discordApi.call(this, {
-					method: 'GET',
-					path: route`/guilds/${guild.value}/channels`,
-				})) as Array<Named & { type: number }>;
-				return channels
-					.filter(({ type }) => types.includes(type))
-					.map(({ id, name }) => ({ name: `#${name} (${guild.name})`, value: id }));
+				const channels = await guildChannels.call(this, String(guild.value), types);
+				return channels.map(({ id, name }) => ({ name: `#${name} (${guild.name})`, value: id }));
 			}),
 		);
 		const needle = filter.toLowerCase();

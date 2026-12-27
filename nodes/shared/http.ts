@@ -6,7 +6,7 @@ import {
 	type IN8nHttpFullResponse,
 } from 'n8n-workflow';
 import { API_BASE, USER_AGENT } from './constants';
-import { DiscordApiError, errorFromResponse } from './errors';
+import { codeSuffix, DiscordApiError, errorFromResponse } from './errors';
 
 export interface DiscordRequest {
 	method: IHttpRequestMethods;
@@ -105,10 +105,11 @@ export async function sendDiscordRequest<T>(
 			seconds > MAX_WAIT_S ||
 			seconds * 1000 >= deadlineAt - Date.now()
 		) {
+			const code = typeof body.code === 'number' ? body.code : undefined;
 			throw new DiscordApiError(
-				`Discord rate limit: retry after ${Math.ceil(seconds)} seconds`,
+				`Discord rate limit: retry after ${Math.ceil(seconds)} seconds${codeSuffix(code)}`,
 				status,
-				typeof body.code === 'number' ? body.code : undefined,
+				code,
 			);
 		}
 		await sleep(seconds * 1000);

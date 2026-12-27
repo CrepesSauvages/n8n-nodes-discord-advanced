@@ -100,7 +100,12 @@ function readEmbeds(this: IExecuteFunctions, i: number, kind: BodyKind): IDataOb
 		if (mode === 'remove') return [];
 		const raw = this.getNodeParameter('embeds', i, '');
 		if (isBlank(raw)) throw new UserError('Embeds must be valid JSON');
-		return parseEmbeds.call(this, raw);
+		const list = parseEmbeds.call(this, raw);
+		// Une expression vide vaut `[]` : ne pas retirer les embeds sans le dire.
+		if (!list.length) {
+			throw new UserError('Embeds is empty: choose "Remove" to remove the embeds');
+		}
+		return list;
 	}
 	const raw = this.getNodeParameter('embeds', i, '');
 	const list = isBlank(raw) ? [] : parseEmbeds.call(this, raw);

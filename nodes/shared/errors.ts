@@ -37,6 +37,9 @@ function formErrors(node: unknown, path: string[] = []): string[] {
 	);
 }
 
+/** Le code 0 est l'erreur générique de Discord : il n'apprend rien. */
+export const codeSuffix = (code?: number) => (code ? ` (Discord code ${code})` : '');
+
 export function errorFromResponse(status: number, body: IDataObject): DiscordApiError {
 	const code = typeof body.code === 'number' ? body.code : undefined;
 	const text =
@@ -45,7 +48,9 @@ export function errorFromResponse(status: number, body: IDataObject): DiscordApi
 		(typeof body.message === 'string' && body.message) ||
 		`Discord request failed with HTTP status ${status}`;
 	const details = formErrors(body.errors).join('; ');
-	// Le code 0 est l'erreur générique de Discord : il n'apprend rien.
-	const suffix = code ? ` (Discord code ${code})` : '';
-	return new DiscordApiError(`${text}${details && ` - ${details}`}${suffix}`, status, code);
+	return new DiscordApiError(
+		`${text}${details && ` - ${details}`}${codeSuffix(code)}`,
+		status,
+		code,
+	);
 }

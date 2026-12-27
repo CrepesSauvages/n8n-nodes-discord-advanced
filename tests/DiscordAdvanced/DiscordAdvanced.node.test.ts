@@ -42,6 +42,28 @@ describe('DiscordAdvanced', () => {
 		expect(JSON.stringify(await node.execute.call(context))).not.toContain('SECRET');
 	});
 
+	it('devrait garder le texte d’une panne réseau, avec ou sans « Continue On Fail »', async () => {
+		const text = 'Discord request failed before a response was received (ECONNRESET)';
+		const reset = () =>
+			Object.assign(new Error('socket hang up Bot SECRET'), {
+				code: 'ECONNRESET',
+				config: { headers: { Authorization: 'Bot SECRET' } },
+			});
+		const run = async (continueOnFail: boolean) => {
+			const items = [send('a')];
+			const { context } = fakeExecute({ items, responses: [reset()], continueOnFail });
+			return await node.execute.call(context).catch((e) => e);
+		};
+
+		expect((await run(true))[0][0].json).toEqual({ error: text });
+		const error = await run(false);
+		expect(error).toBeInstanceOf(NodeOperationError);
+		expect(error.message).toBe(text);
+		expect(error.context.itemIndex).toBe(0);
+		const everything = JSON.stringify(error, Object.getOwnPropertyNames(error));
+		expect(everything + error.stack + String(error.cause?.stack)).not.toContain('SECRET');
+	});
+
 	it('devrait nommer l’item en erreur sinon', async () => {
 		const { context } = fakeExecute({
 			items: [send('a'), send('b')],
