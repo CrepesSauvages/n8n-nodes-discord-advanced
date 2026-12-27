@@ -21,21 +21,21 @@ const TIMEOUT_MS = 30_000;
 const MAX_WAIT_S = 60;
 const MAX_RATE_LIMITED = 3;
 
-/** Vérifie un ID, qui peut venir d'une expression et avoir n'importe quel type. */
+/** Checks an ID, which may come from an expression and have any type. */
 export function idText(value: unknown): string {
-	// Au-delà de 2^53, le nombre est arrondi : il désignerait autre chose.
+	// Above 2^53 the number is rounded: it would point to something else.
 	if (typeof value === 'number' && !Number.isSafeInteger(value)) {
 		throw new DiscordApiError('Invalid ID: pass it as text, not as a number', 0);
 	}
 	const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
-	// Ces valeurs survivent à l'encodage et changent la route (DELETE d'un salon au lieu d'un message).
+	// These values survive encoding and change the route (DELETE a channel instead of a message).
 	if (text === '' || text === '.' || text === '..') {
 		throw new DiscordApiError('Invalid ID: it cannot be empty, "." or ".."', 0);
 	}
 	return text;
 }
 
-/** Construit un chemin en encodant chaque valeur. */
+/** Builds a path, encoding each value. */
 export function route(parts: TemplateStringsArray, ...values: unknown[]): string {
 	return values.reduce<string>(
 		(path, value, index) => path + encodeURIComponent(idText(value)) + parts[index + 1],
@@ -43,9 +43,9 @@ export function route(parts: TemplateStringsArray, ...values: unknown[]): string
 	);
 }
 
-/** Seul le code système est repris : le reste de l'erreur brute contient le token. */
+/** Only the system code is kept: the rest of the raw error contains the token. */
 function networkError(error: unknown): DiscordApiError {
-	// n8n emballe l'erreur dans un NodeApiError : le code passe alors dans httpCode (ou cause.code).
+	// n8n wraps the error in a NodeApiError: the code then moves to httpCode (or cause.code).
 	const raw = error as { code?: unknown; httpCode?: unknown; cause?: { code?: unknown } } | null;
 	const code = [raw?.code, raw?.httpCode, raw?.cause?.code].find(
 		(value) => typeof value === 'string' && /^[A-Z][A-Z0-9_]+$/.test(value),
@@ -83,7 +83,7 @@ export async function sendDiscordRequest<T>(
 				timeout: Math.min(TIMEOUT_MS, remaining),
 			});
 		} catch (error) {
-			// Sans échéance, pas de nouvel essai : un POST pourrait être doublé.
+			// Without a deadline, no retry: a POST could be sent twice.
 			if (deadlineAt === Infinity || networkRetried) throw networkError(error);
 			networkRetried = true;
 			continue;

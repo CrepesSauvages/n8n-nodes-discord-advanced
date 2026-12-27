@@ -68,7 +68,7 @@ export const message: Resource = {
 		async send(this: IExecuteFunctions, i: number) {
 			const body = readMessageBody.call(this, i, 'create');
 			const reply = readText.call(this, i, 'replyToMessageId', 'Reply to Message ID');
-			// La valeur brute : convertie en texte, un nombre arrondi passerait le contrôle.
+			// The raw value: converted to text, a rounded number would pass the check.
 			if (reply) {
 				const messageId = idText(this.getNodeParameter('replyToMessageId', i));
 				body.message_reference = { message_id: messageId };

@@ -4,12 +4,12 @@ import { safeReason, type HubApi } from './hubApi';
 
 const CONTENT_FLAGS =
 	ContentFlag.GATEWAY_MESSAGE_CONTENT | ContentFlag.GATEWAY_MESSAGE_CONTENT_LIMITED;
-/** Bien moins que les 12 s d'une activation : il faut encore ouvrir la session. */
+/** Well under the 12 s of an activation: the session still has to be opened. */
 const CHECK_TIMEOUT_MS = 3_000;
 
 /**
- * Rend ce qui s'oppose à demander le contenu, s'il y a une réponse claire. Une panne ou une lenteur
- * ne prouve rien : si l'intent manque, Discord fermera avec 4014.
+ * Returns what stands against requesting message content, if there is a clear answer. A failure or
+ * a slow answer proves nothing: if the intent is missing, Discord will close with 4014.
  */
 export async function checkContent(
 	api: HubApi,
@@ -21,11 +21,11 @@ export async function checkContent(
 		timer = setTimeout(() => resolve(undefined), CHECK_TIMEOUT_MS);
 	});
 	try {
-		// `race` écoute encore la réponse après l'échéance : un rejet tardif reste sans effet.
+		// `race` still listens for the response after the deadline: a late rejection has no effect.
 		const flags = await Promise.race([api.getApplicationFlags(), timeout]);
 		if (flags !== undefined) return (flags & CONTENT_FLAGS) === 0 ? 'disabled' : undefined;
 	} catch (error) {
-		// Pas d'instanceof : après une mise à jour du paquet, l'erreur vient d'un module rechargé.
+		// No instanceof: after a package update, the error comes from a reloaded module.
 		if (error.status === 401) return 'token rejected';
 		reason = safeReason(error);
 	} finally {

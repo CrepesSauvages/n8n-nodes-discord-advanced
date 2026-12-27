@@ -1,6 +1,6 @@
 import type { IDataObject } from 'n8n-workflow';
 
-/** Ne porte jamais l'erreur d'origine : elle contient le token. */
+/** Never carries the original error: it contains the token. */
 export class DiscordApiError extends Error {
 	constructor(
 		message: string,
@@ -12,7 +12,7 @@ export class DiscordApiError extends Error {
 	}
 }
 
-/** Par le nom : après une mise à jour du paquet, l'erreur peut venir d'un module rechargé. */
+/** By name: after a package update, the error may come from a reloaded module. */
 export function isDiscordApiError(error: unknown): error is DiscordApiError {
 	return error instanceof Error && error.name === 'DiscordApiError';
 }
@@ -27,7 +27,7 @@ const TRANSLATIONS: Record<number, string> = {
 	160004: 'This message already has a thread',
 };
 
-/** Aplatit l'arbre `errors` de Discord en « champ.sous_champ: message ». */
+/** Flattens the Discord `errors` tree into "field.sub_field: message". */
 function formErrors(node: unknown, path: string[] = []): string[] {
 	if (typeof node !== 'object' || node === null) return [];
 	return Object.entries(node).flatMap(([key, value]) =>
@@ -37,7 +37,7 @@ function formErrors(node: unknown, path: string[] = []): string[] {
 	);
 }
 
-/** Le code 0 est l'erreur générique de Discord : il n'apprend rien. */
+/** Code 0 is the generic Discord error: it tells nothing. */
 export const codeSuffix = (code?: number) => (code ? ` (Discord code ${code})` : '');
 
 export function errorFromResponse(status: number, body: IDataObject): DiscordApiError {

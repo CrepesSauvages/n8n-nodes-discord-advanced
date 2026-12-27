@@ -12,7 +12,7 @@ import { logger, wait } from './gateway';
 
 export { logger, wait };
 
-/** Comme la vraie : chaque ouverture ou fermeture met fin à l'état prêt, et `ready` précède `onReady`. */
+/** Like the real one: every open or close ends the ready state, and `ready` precedes `onReady`. */
 export class FakeConnection {
 	ready = false;
 	lastError?: string;
@@ -70,7 +70,7 @@ export function fakeSubscriber(key: string, overrides: Partial<Subscriber> = {})
 	};
 }
 
-/** Abonne, rend la connexion prête si elle ne l'est pas, et passe le moment où n8n branche `emit`. */
+/** Subscribes, readies the connection if needed, and passes the point where n8n wires `emit`. */
 export async function activate(subscriber: Subscriber) {
 	const started = hub.subscribe(subscriber);
 	await wait(0);
@@ -80,10 +80,10 @@ export async function activate(subscriber: Subscriber) {
 	return leave;
 }
 
-/** Rend l'erreur d'un abonnement qui doit échouer, sans laisser de rejet sans suite. */
+/** Returns the error of a subscription that must fail, without leaving an unhandled rejection. */
 export const failureOf = async (subscriber: Subscriber): Promise<Error> =>
 	await hub.subscribe(subscriber).then(
-		() => new Error("L'abonnement a réussi"),
+		() => new Error('The subscription succeeded'),
 		(error: Error) => error,
 	);
 

@@ -1,12 +1,12 @@
 import { version } from '../../package.json';
 import { FATAL_CLOSE_CODES, Intent, USER_AGENT } from '../../nodes/shared/constants';
 
-it('devrait annoncer le dépôt et la version dans le User-Agent', () => {
+it('should announce the repository and the version in the User-Agent', () => {
 	expect(USER_AGENT).toBe(
 		`DiscordBot (https://github.com/CrepesSauvages/n8n-nodes-discord-advanced, ${version})`,
 	);
 });
-it('devrait porter les valeurs de Discord', () => {
+it('should carry the Discord values', () => {
 	expect(Intent).toEqual({
 		GUILDS: 1,
 		GUILD_MESSAGES: 512,

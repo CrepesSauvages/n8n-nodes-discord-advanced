@@ -21,5 +21,5 @@ export const MessageFlag = {
 	LOADING: 1 << 7,
 } as const;
 
-/** Codes de fermeture du Gateway après lesquels se reconnecter ne sert à rien. */
+/** Gateway close codes after which reconnecting is useless. */
 export const FATAL_CLOSE_CODES: readonly number[] = [4004, 4010, 4011, 4012, 4013, 4014];

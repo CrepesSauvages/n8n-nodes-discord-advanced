@@ -1,5 +1,5 @@
-# Publie le paquet sur npm, avec une attestation de provenance, à chaque tag de version (0.1.0, sans « v »).
-# Demande le secret de dépôt NPM_TOKEN. Étapes d'une publication : voir CONTRIBUTING.md.
+# Publishes the package to npm, with a provenance attestation, on every version tag (0.1.0, no "v").
+# Requires the NPM_TOKEN repository secret. Release steps: see CONTRIBUTING.md.
 name: Publish
 
 on:
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      # Jeton OIDC qui signe la provenance.
+      # OIDC token that signs the provenance.
       id-token: write
       contents: read
 
@@ -43,7 +43,7 @@ jobs:
       - name: Run typecheck
         run: npm run typecheck
 
-      # Sous GitHub Actions, `release` lance le lint, le build puis `npm publish`.
+      # Under GitHub Actions, `release` runs lint, build and then `npm publish`.
       - name: Release
         run: |
           npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"

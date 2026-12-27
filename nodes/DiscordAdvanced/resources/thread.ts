@@ -157,7 +157,7 @@ const readDuration = (value: unknown): number => {
 	return minutes;
 };
 
-/** Le nom et la durée, communs aux deux créations. */
+/** The name and the duration, common to both kinds of creation. */
 function readNewThread(this: IExecuteFunctions, i: number): IDataObject {
 	const body: IDataObject = { name: readName(this.getNodeParameter('name', i, '')) };
 	const duration = this.getNodeParameter('autoArchive', i, '') ?? '';
@@ -174,7 +174,7 @@ const readTags = (value: unknown): string[] => {
 	return [value].flat().map(idText);
 };
 
-/** Seuls les champs ajoutés sont envoyés ; `JSON.stringify` retirerait un `undefined` sans le dire. */
+/** Only the added fields are sent; `JSON.stringify` would drop an `undefined` silently. */
 const readUpdate = (fields: IDataObject): IDataObject => {
 	const body: IDataObject = {};
 	if ('name' in fields) body.name = readName(fields.name);
@@ -201,11 +201,11 @@ export const thread: Resource = {
 			let path: string;
 			if (this.getNodeParameter('startFrom', i, 'message') === 'channel') {
 				const threadType = this.getNodeParameter('threadType', i, 'public');
-				// Un repli sur « public » montrerait à tout le salon un fil voulu privé.
+				// Falling back to "public" would show the whole channel a thread meant to be private.
 				if (threadType !== 'public' && threadType !== 'private') {
 					throw new UserError('Thread Type must be public or private');
 				}
-				// Sans `type`, Discord ouvre un fil privé.
+				// Without `type`, Discord opens a private thread.
 				body.type = threadType === 'private' ? 12 : 11;
 				path = `${channelPath}/threads`;
 			} else {
@@ -224,7 +224,7 @@ export const thread: Resource = {
 		},
 		async update(this: IExecuteFunctions, i: number) {
 			const fields = this.getNodeParameter('updateFields', i, {});
-			// `in` sur un texte lève une erreur qui recopie la valeur.
+			// `in` on a string throws an error that copies the value.
 			if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) {
 				throw new UserError('Update Fields must be an object');
 			}
@@ -234,7 +234,7 @@ export const thread: Resource = {
 		},
 		async listActive(this: IExecuteFunctions, i: number) {
 			const parent = this.getNodeParameter('parentChannelId', i, '');
-			// Une expression vide ne doit pas élargir la liste à tout le serveur.
+			// An empty expression must not widen the list to the whole server.
 			if (typeof parent !== 'string') {
 				throw new UserError(
 					'Channel must be text: leave it empty to list the threads of every channel',

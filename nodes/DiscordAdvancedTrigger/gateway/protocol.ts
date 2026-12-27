@@ -10,13 +10,13 @@ export const Op = {
 } as const;
 
 export const NORMAL_CLOSE = 1000;
-/** Ni 1000 ni 1001 : Discord garde alors la session ouverte pour la reprise. */
+/** Neither 1000 nor 1001: Discord then keeps the session open for the resume. */
 export const RESUMABLE_CLOSE = 4900;
 export const TOKEN_REJECTED = 4004;
 export const SESSION_ENDED = 4009;
 export const SHARDING_REQUIRED = 4011;
 export const DISALLOWED_INTENTS = 4014;
-/** Seq invalide et session expirée : la reprise serait refusée. */
+/** Invalid seq and expired session: the resume would be refused. */
 export const SESSION_LOST_CODES = [4007, SESSION_ENDED];
 
 export interface GatewayPayload {

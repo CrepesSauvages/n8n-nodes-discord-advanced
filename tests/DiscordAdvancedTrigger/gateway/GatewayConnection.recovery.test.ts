@@ -26,17 +26,17 @@ import {
 const ONE_DAY = 86_400_000;
 const refusals: Array<[string, (ws: FakeWebSocket) => void]> = [
 	['op 9 false', (ws) => ws.receive({ op: 9, d: false })],
-	['une fermeture 4007', (ws) => ws.serverClose(4007)],
-	['une fermeture 4009', (ws) => ws.serverClose(4009)],
+	['a 4007 close', (ws) => ws.serverClose(4007)],
+	['a 4009 close', (ws) => ws.serverClose(4009)],
 ];
 
 setupGateway();
 
-describe('GatewayConnection : reprise et identification', () => {
+describe('GatewayConnection: resume and identify', () => {
 	it.each([
 		['op 7', { op: 7, d: null }],
 		['op 9 true', { op: 9, d: true }],
-	])('devrait reprendre après %s', async (_, payload) => {
+	])('should resume after %s', async (_, payload) => {
 		const ws = await openReady();
 		ws.receive(payload);
 		expect(ws.closedWith).toBe(4900);
@@ -46,9 +46,9 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(getGatewayBot).toHaveBeenCalledTimes(1);
 	});
 
-	// Le délai exact de 5 000 ms vérifie aussi l'écart minimal entre deux IDENTIFY.
+	// The exact 5,000 ms delay also checks the minimum spacing between two IDENTIFY.
 	it.each(refusals)(
-		"devrait s'identifier à nouveau, 5 s après le premier IDENTIFY, après %s",
+		'should identify again, 5 s after the first IDENTIFY, after %s',
 		async (_, cut) => {
 			cut(await openReady());
 			const fresh = await nextSocket(5000);
@@ -60,16 +60,16 @@ describe('GatewayConnection : reprise et identification', () => {
 	);
 
 	it.each<[string, (ws: FakeWebSocket) => Promise<FakeWebSocket>]>([
-		['avant READY', async (ws) => ws],
+		['before READY', async (ws) => ws],
 		[
-			'juste après READY',
+			'just after READY',
 			async (ws) => {
 				ws.receive(READY);
 				return ws;
 			},
 		],
 		[
-			'à la reprise qui suit READY',
+			'on the resume following READY',
 			async (ws) => {
 				ws.receive(READY);
 				ws.serverClose(4000);
@@ -77,7 +77,7 @@ describe('GatewayConnection : reprise et identification', () => {
 			},
 		],
 		[
-			'juste après RESUMED',
+			'just after RESUMED',
 			async (ws) => {
 				ws.receive(READY);
 				ws.serverClose(4000);
@@ -87,7 +87,7 @@ describe('GatewayConnection : reprise et identification', () => {
 			},
 		],
 	])(
-		'devrait espacer de plus en plus les IDENTIFY si chaque session est refusée %s',
+		'should space the IDENTIFY further and further apart if each session is refused %s',
 		async (_, reach) => {
 			let ws = await open();
 			ws.receive(HELLO);
@@ -101,7 +101,7 @@ describe('GatewayConnection : reprise et identification', () => {
 	);
 
 	it.each([0, 60_000, 290_000, 610_000])(
-		'devrait rester loin du quota sur 24 h si chaque session meurt après %i ms',
+		'should stay far from the quota over 24 h if each session dies after %i ms',
 		async (life) => {
 			await open();
 			while (performance.now() < ONE_DAY) {
@@ -117,7 +117,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		},
 	);
 
-	it("devrait revenir à 5 s d'écart après 10 min sans IDENTIFY", async () => {
+	it('should go back to a 5 s spacing after 10 min without IDENTIFY', async () => {
 		let ws = await openReady();
 		for (const gap of [5000, 10_000]) {
 			ws.receive({ op: 9, d: false });
@@ -135,7 +135,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect((await nextSocket(5000)).sent).toEqual([identify()]);
 	});
 
-	it('devrait oublier les échecs passés après chaque reprise réussie', async () => {
+	it('should forget past failures after each successful resume', async () => {
 		let ws = await openReady();
 		for (let cut = 0; cut < 5; cut++) {
 			ws.receive({ op: 7, d: null });
@@ -145,7 +145,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		}
 	});
 
-	it('devrait abandonner la reprise après 3 échecs sur son URL', async () => {
+	it('should give up resuming after 3 failures on its URL', async () => {
 		(await openReady()).serverClose(1006);
 		for (const delay of [750, 1500, 3000]) {
 			await wait(delay);
@@ -158,7 +158,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(fresh.sent).toEqual([identify()]);
 	});
 
-	it('devrait garder la session tant que le réseau est coupé', async () => {
+	it('should keep the session while the network is down', async () => {
 		(await openReady()).serverClose(1006);
 		getGatewayBot.mockRejectedValue(new DiscordApiError('Network down', 0));
 		for (const delay of [750, 1500, 3000, 6000, 12_000]) {
@@ -173,7 +173,7 @@ describe('GatewayConnection : reprise et identification', () => {
 	});
 
 	it.each(refusals)(
-		'devrait oublier le long délai si la reprise est refusée par %s',
+		'should forget the long delay if the resume is refused by %s',
 		async (_, refuse) => {
 			(await openReady()).serverClose(1006);
 			getGatewayBot.mockRejectedValue(new DiscordApiError('Network down', 0));
@@ -191,7 +191,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		},
 	);
 
-	it("devrait reprendre sans attendre l'API si elle seule est en panne", async () => {
+	it('should resume without waiting for the API if only the API is down', async () => {
 		(await openReady()).serverClose(1006);
 		getGatewayBot.mockRejectedValue(new DiscordApiError('Service down', 503));
 		await wait(750);
@@ -201,7 +201,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(connection.ready).toBe(true);
 	});
 
-	it("devrait s'arrêter si le token est refusé entre deux reprises", async () => {
+	it('should stop if the token is rejected between two resumes', async () => {
 		(await openReady()).serverClose(1006);
 		getGatewayBot.mockRejectedValue(new DiscordApiError('401: Unauthorized', 401, 0));
 		await wait(750);
@@ -212,7 +212,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(sockets).toHaveLength(2);
 	});
 
-	it("devrait garder 5 s d'écart à chaque changement d'intents demandé", async () => {
+	it('should keep a 5 s spacing on every requested intent change', async () => {
 		await openReady();
 		for (const intents of [34305, 1537, 34305]) {
 			connection.reidentify(intents);
@@ -220,7 +220,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		}
 	});
 
-	it('devrait réessayer sans fin en espaçant', async () => {
+	it('should retry endlessly with growing delays', async () => {
 		await open();
 		const growing = [750, 1500, 3000, 6000, 12_000, 24_000, 48_000, 96_000, 192_000];
 		for (const delay of [...growing, ...Array<number>(21).fill(225_000)]) {
@@ -234,7 +234,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(events.onFatal).not.toHaveBeenCalled();
 	});
 
-	it('devrait préserver le quota', async () => {
+	it('should preserve the quota', async () => {
 		getGatewayBot.mockResolvedValueOnce(quota(50, 3_600_000));
 		await open();
 		expect(events.onBlocked).toHaveBeenCalledTimes(1);
@@ -243,9 +243,9 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect((await nextSocket(3_600_000)).sent).toEqual([identify()]);
 	});
 
-	it('devrait attendre la remise à zéro du quota même si le logger lève', async () => {
+	it('should wait for the quota reset even if the logger throws', async () => {
 		logger.warn.mockImplementation(() => {
-			throw new Error('logger en panne');
+			throw new Error('broken logger');
 		});
 		getGatewayBot.mockResolvedValueOnce(quota(50, 3_600_000));
 		await open();
@@ -253,7 +253,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect((await nextSocket(3_600_000)).sent).toEqual([identify()]);
 	});
 
-	it('ne devrait pas marteler /gateway/bot si la remise à zéro annoncée est immédiate', async () => {
+	it('should not hammer /gateway/bot if the announced reset is immediate', async () => {
 		getGatewayBot.mockResolvedValue(quota(50, 0));
 		await open();
 		await wait(749);
@@ -263,7 +263,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(sockets).toHaveLength(0);
 	});
 
-	it('devrait passer avec 51 connexions restantes', async () => {
+	it('should go through with 51 connections left', async () => {
 		getGatewayBot.mockResolvedValueOnce(quota(51, 3_600_000));
 		const ws = await open();
 		ws.receive(HELLO);
@@ -271,8 +271,8 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(events.onBlocked).not.toHaveBeenCalled();
 	});
 
-	// n8n vide le cache du paquet mis à jour : une connexion qui survit reçoit des erreurs d'une autre classe.
-	it('devrait reconnaître les erreurs du module rechargé par une mise à jour', async () => {
+	// n8n empties the cache of the updated package: a surviving connection gets errors of another class.
+	it('should recognize the errors of the module reloaded by an update', async () => {
 		vi.resetModules();
 		const { DiscordApiError: Reloaded } = await import('../../../nodes/shared/errors');
 		expect(new Reloaded('', 0)).not.toBeInstanceOf(DiscordApiError);
@@ -284,7 +284,7 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(events.onFatal.mock.calls).toEqual([[expect.objectContaining({ closeCode: 4004 })]]);
 	});
 
-	it('devrait les reconnaître aussi entre deux reprises', async () => {
+	it('should also recognize them between two resumes', async () => {
 		vi.resetModules();
 		const { DiscordApiError: Reloaded } = await import('../../../nodes/shared/errors');
 		(await openReady()).serverClose(1006);

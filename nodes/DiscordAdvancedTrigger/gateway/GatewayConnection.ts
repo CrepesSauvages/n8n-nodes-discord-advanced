@@ -17,7 +17,7 @@ export { FatalGatewayError };
 
 const HELLO_TIMEOUT_MS = 30_000;
 const IDENTIFY_SPACING_MS = 5_000;
-/** Plus long que l'écart maximal, sinon une boucle passerait pour une session qui tient. */
+/** Longer than the maximum spacing, otherwise a loop would pass for a session that holds. */
 const STABLE_SESSION_MS = 600_000;
 const MAX_BACKOFF_MS = 300_000;
 const MAX_RESUME_ATTEMPTS = 3;
@@ -28,12 +28,12 @@ export interface ConnectionOptions {
 	intents: number;
 	api: () => HubApi;
 	logger: () => Logger;
-	/** Appelé après READY et après RESUMED. */
+	/** Called after READY and after RESUMED. */
 	onReady(userId: string): void;
 	onDispatch(event: string, data: IDataObject): void;
-	/** Quota bas : les activations en attente doivent échouer. */
+	/** Low quota: pending activations must fail. */
 	onBlocked(reason: string): void;
-	/** La connexion s'est arrêtée d'elle-même. */
+	/** The connection stopped on its own. */
 	onFatal(error: FatalGatewayError): void;
 }
 
@@ -42,7 +42,7 @@ export class GatewayConnection {
 	private isReady = false;
 	private intents: number;
 	private socket?: WebSocket;
-	/** Change à chaque coupure : ce qui vient d'une génération passée est ignoré. */
+	/** Changes on every disconnect: whatever comes from a past generation is ignored. */
 	private generation = 0;
 	private session?: { id: string; url: string };
 	private userId = '';
@@ -51,7 +51,7 @@ export class GatewayConnection {
 	private failures = 0;
 	private resumeAttempts = 0;
 	private lastIdentifyAt = -Infinity;
-	/** Double à chaque IDENTIFY : `failures` repart de zéro à READY et n'arrête pas une boucle. */
+	/** Doubles on every IDENTIFY: `failures` resets to zero on READY and does not stop a loop. */
 	private identifySpacing = IDENTIFY_SPACING_MS;
 	private reconnectTimer?: NodeJS.Timeout;
 	private helloTimer?: NodeJS.Timeout;
@@ -81,7 +81,7 @@ export class GatewayConnection {
 		this.drop(NORMAL_CLOSE);
 	}
 
-	/** N'attend pas l'événement `close` : Node ne l'émet pas tant que Discord ne répond pas. */
+	/** Does not wait for the `close` event: Node does not emit it while Discord is not answering. */
 	private drop(code: number): void {
 		this.generation++;
 		clearTimeout(this.reconnectTimer);
@@ -92,7 +92,7 @@ export class GatewayConnection {
 		this.socket = undefined;
 	}
 
-	/** Seul endroit qui décide de la suite d'une coupure : s'arrêter, reprendre ou s'identifier. */
+	/** The only place that decides what follows a disconnect: stop, resume or identify. */
 	private recover(reason: string, code = RESUMABLE_CLOSE): void {
 		this.drop(RESUMABLE_CLOSE);
 		this.lastError = reason;
@@ -102,7 +102,7 @@ export class GatewayConnection {
 			return;
 		}
 		const sessionLost = SESSION_LOST_CODES.includes(code);
-		if (sessionLost) this.failures = 0; // Discord répond : `identifySpacing` suffit.
+		if (sessionLost) this.failures = 0; // Discord answers: `identifySpacing` is enough.
 		if (sessionLost || this.resumeAttempts >= MAX_RESUME_ATTEMPTS) this.session = undefined;
 		this.schedule(this.nextBackoff());
 		this.log('warn', `Discord connection lost, reconnecting: ${reason}`);
@@ -113,7 +113,7 @@ export class GatewayConnection {
 	}
 
 	private schedule(delay: number): void {
-		// Horloge monotone : un réglage de l'heure système ne doit pas fausser l'écart.
+		// Monotonic clock: a system time change must not distort the spacing.
 		const spacing = this.session
 			? 0
 			: this.lastIdentifyAt + this.identifySpacing - performance.now();
@@ -146,7 +146,7 @@ export class GatewayConnection {
 		}
 	}
 
-	/** Si l'API ne répond pas non plus, l'URL de reprise n'est pas en cause : la session est gardée. */
+	/** If the API does not answer either, the resume URL is not to blame: the session is kept. */
 	private async isApiUp(generation: number): Promise<boolean> {
 		try {
 			await this.options.api().getGatewayBot();
@@ -186,18 +186,18 @@ export class GatewayConnection {
 	private read(data: string): void {
 		let payload: GatewayPayload;
 		try {
-			// Décomposer ici range `null`, du JSON valide, parmi les payloads illisibles.
+			// Destructuring here puts `null`, which is valid JSON, among the unreadable payloads.
 			const { op, d, s, t } = JSON.parse(data) as GatewayPayload;
 			payload = { op, d, s, t };
 		} catch (error) {
-			// Le message d'une erreur JSON cite le payload : seul son type est loggé.
+			// A JSON error message quotes the payload: only its type is logged.
 			this.log('warn', `Could not process a Discord payload (${error.name})`);
 			return;
 		}
 		try {
 			this.receive(payload);
 		} catch (error) {
-			// L'erreur vient de notre code ; son message pourrait citer un contenu.
+			// The error comes from our code; its message could quote message content.
 			const name = payload.t ?? `op ${payload.op}`;
 			this.log('error', `Failed to handle ${name} (${error.name})`);
 		}
@@ -228,7 +228,7 @@ export class GatewayConnection {
 	}
 
 	private greet(interval: number): void {
-		// Discord peut tarder à ouvrir la session : les battements suffisent à surveiller la suite.
+		// Discord may be slow to open the session: heartbeats are enough to watch what follows.
 		clearTimeout(this.helloTimer);
 		this.acknowledged = true;
 		this.heartbeatTimer = setTimeout(() => this.beat(interval), interval * Math.random());
@@ -273,7 +273,7 @@ export class GatewayConnection {
 		this.log('info', `Discord connection ${event === 'READY' ? 'ready' : 'resumed'}`);
 	}
 
-	/** Un logger qui lève ne doit ni interrompre l'appelant, ni atteindre le processus de n8n. */
+	/** A logger that throws must neither interrupt the caller nor reach the n8n process. */
 	private log(level: 'info' | 'warn' | 'error', message: string): void {
 		try {
 			this.options.logger()[level](message);

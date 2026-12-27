@@ -16,7 +16,7 @@ import { ParentChannels } from './parents';
 import { properties } from './properties';
 import { readSettings } from './settings';
 
-/** Commune à tous les workflows : un salon parent n'est cherché qu'une fois. */
+/** Shared by all workflows: a parent channel is only looked up once. */
 const parents = new ParentChannels();
 
 export class DiscordAdvancedTrigger implements INodeType {
@@ -55,7 +55,7 @@ export class DiscordAdvancedTrigger implements INodeType {
 		const mode = this.getMode();
 		const api = createHubApi(async (options) => await this.helpers.httpRequest(options), token);
 		const event = EVENTS[settings.event];
-		// Rien ne s'attend entre `getHub` et `subscribe` (le hub pourrait être oublié), ni après.
+		// Nothing is awaited between `getHub` and `subscribe` (the hub could be forgotten), nor after.
 		const leave = await getHub(token).subscribe({
 			key: `${this.getWorkflow().id ?? 'new'}:${this.getNode().id}:${mode}`,
 			manual: mode === 'manual',
@@ -66,7 +66,7 @@ export class DiscordAdvancedTrigger implements INodeType {
 			dedupeKey: event.dedupeKey,
 			match: async (data, botUserId) =>
 				await matchEvent(data, settings, botUserId, parents, api, this.logger),
-			// `emit` et `emitError` sont lus ici : en test, n8n les remplace après `trigger()`.
+			// `emit` and `emitError` are read here: in test mode, n8n replaces them after `trigger()`.
 			deliver: (output) => this.emit([[{ json: output }]]),
 			fail: (error) => this.emitError(error),
 		});

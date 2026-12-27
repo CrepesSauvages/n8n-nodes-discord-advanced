@@ -6,7 +6,7 @@ import type {
 import { route } from './http';
 import { discordApi } from './nodeApi';
 
-/** Texte, vocal, annonces, scène, forum, médias : tous acceptent des messages ou des fils. */
+/** Text, voice, announcement, stage, forum, media: all of them accept messages or threads. */
 const LISTENABLE_TYPES: readonly number[] = [0, 2, 5, 13, 15, 16];
 
 interface Named {
@@ -27,7 +27,7 @@ async function guildChannels(
 }
 
 export async function getGuilds(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-	// shortcut: première page seulement (200 serveurs), paginer si un bot en dépasse autant.
+	// shortcut: first page only (200 servers), paginate if a bot exceeds that.
 	const guilds = (await discordApi.call(this, {
 		method: 'GET',
 		path: '/users/@me/guilds',
@@ -44,10 +44,10 @@ export async function getChannels(this: ILoadOptionsFunctions): Promise<INodePro
 		.map(({ id, name }) => ({ name: `#${name}`, value: id }));
 }
 
-/** Recherche, dans tous les serveurs, les salons des types demandés. */
+/** Searches every server for the channels of the requested types. */
 const channelSearch = (types: readonly number[]) =>
 	async function (this: ILoadOptionsFunctions, filter = ''): Promise<INodeListSearchResult> {
-		// shortcut: 25 serveurs dans la liste, au-delà saisir l'ID ; à paginer si un bot en a plus
+		// shortcut: 25 servers in the list, beyond that enter the ID; paginate if a bot has more
 		const guilds = (await getGuilds.call(this)).slice(0, 25);
 		const perGuild = await Promise.all(
 			guilds.map(async (guild) => {
@@ -63,11 +63,11 @@ const channelSearch = (types: readonly number[]) =>
 		return { results };
 	};
 
-/** Les salons où un message peut être envoyé directement. */
+/** The channels a message can be sent to directly. */
 export const searchChannels = channelSearch([0, 2, 5, 13]);
 
-/** Les salons où un fil peut être ouvert. */
+/** The channels a thread can be opened in. */
 export const searchThreadParents = channelSearch([0, 5]);
 
-/** Forums et salons de médias : un post y est un fil. */
+/** Forum and media channels: a post there is a thread. */
 export const searchForums = channelSearch([15, 16]);

@@ -36,7 +36,7 @@ export const quota = (remaining: number, reset_after = 0) => ({
 export const identify = (intents = 1537) =>
 	expect.objectContaining({ op: 2, d: expect.objectContaining({ intents }) });
 
-/** Attend la n-ième socket, qui ne doit pas exister avant `delay`, et lui envoie HELLO. */
+/** Waits for the nth socket, which must not exist before `delay`, and sends it HELLO. */
 export async function nextSocket(delay: number) {
 	const before = sockets.length;
 	await wait(delay - 1);
@@ -61,7 +61,7 @@ export async function openReady() {
 	return ws;
 }
 
-/** Installe une connexion et ses mocks, et vérifie après chaque test que le token n'est pas sorti. */
+/** Sets up a connection and its mocks, and checks after each test that the token did not leak. */
 export function setupGateway() {
 	beforeEach(() => {
 		vi.useFakeTimers({ now: new Date('2026-12-27T10:00:00Z') });

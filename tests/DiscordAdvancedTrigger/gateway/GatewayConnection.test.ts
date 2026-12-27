@@ -27,7 +27,7 @@ import {
 setupGateway();
 
 describe('GatewayConnection', () => {
-	it("devrait s'identifier avec le token et les intents", async () => {
+	it('should identify with the token and the intents', async () => {
 		const ws = await open();
 		expect(ws.sent).toEqual([]);
 		ws.receive(HELLO);
@@ -40,7 +40,7 @@ describe('GatewayConnection', () => {
 		expect(ws.sent[0]).toMatchObject({ op: 2, d: { token: 'T0KEN', intents: 1537, properties } });
 	});
 
-	it('devrait signaler la connexion prête puis transmettre les événements', async () => {
+	it('should report the connection ready then forward the events', async () => {
 		const ws = await open();
 		ws.receive(HELLO);
 		expect(connection.ready).toBe(false);
@@ -51,7 +51,7 @@ describe('GatewayConnection', () => {
 		expect(events.onDispatch.mock.calls).toEqual([['MESSAGE_CREATE', { id: '5' }]]);
 	});
 
-	it("devrait battre une première fois après l'intervalle × hasard", async () => {
+	it('should send a first heartbeat after the interval × random', async () => {
 		const ws = await open();
 		ws.receive(HELLO);
 		await wait(19_999);
@@ -70,13 +70,13 @@ describe('GatewayConnection', () => {
 		expect(ws.sent.slice(3)).toEqual([{ op: 1, d: 5 }]);
 	});
 
-	it('devrait répondre tout de suite à une demande de battement', async () => {
+	it('should answer a heartbeat request right away', async () => {
 		const ws = await openReady();
 		ws.receive({ op: 1, d: null });
 		expect(ws.sent.slice(1)).toEqual([{ op: 1, d: 1 }]);
 	});
 
-	it('devrait reprendre si un battement reste sans accusé', async () => {
+	it('should resume if a heartbeat stays unacknowledged', async () => {
 		const ws = await openReady();
 		await wait(59_999);
 		expect(ws.closedWith).toBeUndefined();
@@ -92,7 +92,7 @@ describe('GatewayConnection', () => {
 		expect(connection.lastError).toBeUndefined();
 	});
 
-	it("devrait oublier l'accusé manquant de la socket précédente", async () => {
+	it('should forget the missing acknowledgement of the previous socket', async () => {
 		const ws = await openReady();
 		await wait(20_000);
 		expect(ws.sent.at(-1)).toEqual({ op: 1, d: 1 });
@@ -103,7 +103,7 @@ describe('GatewayConnection', () => {
 		expect(resumed.sent).toEqual([RESUME, { op: 1, d: 1 }]);
 	});
 
-	it("devrait ignorer les événements tardifs d'une ancienne socket", async () => {
+	it('should ignore the late events of an old socket', async () => {
 		const old = await openReady();
 		old.receive({ op: 7 });
 		const resumed = await nextSocket(750);
@@ -117,7 +117,7 @@ describe('GatewayConnection', () => {
 		expect(sockets).toHaveLength(2);
 	});
 
-	it("devrait changer d'intents sur la même connexion", async () => {
+	it('should change intents on the same connection', async () => {
 		const ws = await openReady();
 		connection.reidentify(34305);
 		expect(ws.closedWith).toBe(1000);
@@ -127,7 +127,7 @@ describe('GatewayConnection', () => {
 		expect(fresh.sent).toEqual([identify(34305)]);
 	});
 
-	it('devrait repartir après un 4014, même depuis onFatal', async () => {
+	it('should start again after a 4014, even from onFatal', async () => {
 		events.onFatal.mockImplementationOnce(() => connection.reidentify(1537));
 		connection.reidentify(34305);
 		await wait(0);
@@ -140,28 +140,25 @@ describe('GatewayConnection', () => {
 		expect(connection.ready).toBe(true);
 	});
 
-	it.each([4004, 4010, 4011, 4012, 4013, 4014])(
-		"devrait s'arrêter sur le code définitif %i",
-		async (code) => {
-			(await openReady()).serverClose(code);
-			await wait(TEN_MINUTES);
-			expect(events.onFatal).toHaveBeenCalledTimes(1);
-			const [error] = events.onFatal.mock.calls[0];
-			expect(error).toBeInstanceOf(FatalGatewayError);
-			expect(error.closeCode).toBe(code);
-			expect(connection.ready).toBe(false);
-			expect(sockets).toHaveLength(1);
-		},
-	);
+	it.each([4004, 4010, 4011, 4012, 4013, 4014])('should stop on fatal code %i', async (code) => {
+		(await openReady()).serverClose(code);
+		await wait(TEN_MINUTES);
+		expect(events.onFatal).toHaveBeenCalledTimes(1);
+		const [error] = events.onFatal.mock.calls[0];
+		expect(error).toBeInstanceOf(FatalGatewayError);
+		expect(error.closeCode).toBe(code);
+		expect(connection.ready).toBe(false);
+		expect(sockets).toHaveLength(1);
+	});
 
-	it('devrait réessayer si /gateway/bot échoue', async () => {
+	it('should retry if /gateway/bot fails', async () => {
 		getGatewayBot.mockRejectedValueOnce(new DiscordApiError('Service down', 503));
 		await open();
 		expect(connection.lastError).toBe('Service down');
 		expect((await nextSocket(750)).sent).toEqual([identify()]);
 	});
 
-	it("devrait s'arrêter si le token est refusé avant la connexion", async () => {
+	it('should stop if the token is rejected before connecting', async () => {
 		getGatewayBot.mockRejectedValue(new DiscordApiError('401: Unauthorized', 401, 0));
 		await open();
 		await wait(TEN_MINUTES);
@@ -172,9 +169,9 @@ describe('GatewayConnection', () => {
 	});
 
 	it.each([
-		['sans HELLO en 30 s', false, 30_000, '30 seconds'],
-		['après HELLO, au battement sans accusé', true, 60_000, 'heartbeats'],
-	])('devrait repartir si Discord reste muet %s', async (_, hello, delay, reason) => {
+		['without HELLO within 30 s', false, 30_000, '30 seconds'],
+		['after HELLO, on an unacknowledged heartbeat', true, 60_000, 'heartbeats'],
+	])('should start again if Discord stays silent %s', async (_, hello, delay, reason) => {
 		const ws = await open();
 		if (hello) ws.receive(HELLO);
 		await wait(delay - 1);
@@ -185,7 +182,7 @@ describe('GatewayConnection', () => {
 		expect((await nextSocket(750)).sent).toEqual([identify()]);
 	});
 
-	it('devrait patienter si Discord tarde à ouvrir la session', async () => {
+	it('should be patient if Discord is slow to open the session', async () => {
 		const ws = await open();
 		ws.receive(HELLO);
 		for (let elapsed = 0; elapsed < TEN_MINUTES; elapsed += 40_000) {
@@ -201,11 +198,11 @@ describe('GatewayConnection', () => {
 	});
 
 	it.each<[string, number, () => Promise<unknown>]>([
-		['une attente', 1, async () => (await openReady()).serverClose(1006)],
-		["l'ouverture de la socket", 1, open],
-		['une connexion active', 1, openReady],
+		['a wait', 1, async () => (await openReady()).serverClose(1006)],
+		['the socket opening', 1, open],
+		['an active connection', 1, openReady],
 		[
-			'la lecture de /gateway/bot',
+			'the /gateway/bot request',
 			1,
 			async () => {
 				getGatewayBot.mockImplementationOnce(async () => {
@@ -217,7 +214,7 @@ describe('GatewayConnection', () => {
 			},
 		],
 		[
-			'la lecture de /gateway/bot entre deux reprises, même si elle finit par un 401',
+			'the /gateway/bot request between two resumes, even if it ends with a 401',
 			2,
 			async () => {
 				(await openReady()).serverClose(1006);
@@ -230,7 +227,7 @@ describe('GatewayConnection', () => {
 				await vi.advanceTimersToNextTimerAsync();
 			},
 		],
-	])('ne devrait plus rien faire après close() pendant %s', async (_, reads, reach) => {
+	])('should do nothing more after close() during %s', async (_, reads, reach) => {
 		await reach();
 		expect(getGatewayBot).toHaveBeenCalledTimes(reads);
 		const before = sockets.length;
@@ -242,12 +239,12 @@ describe('GatewayConnection', () => {
 		expect(events.onFatal).not.toHaveBeenCalled();
 	});
 
-	it('devrait ignorer un payload illisible sans logger son contenu', async () => {
+	it('should ignore an unreadable payload without logging its content', async () => {
 		const ws = await openReady();
-		ws.receive('CONTENU{');
+		ws.receive('CONTENT{');
 		ws.receive('null');
 		expect(logger.warn).toHaveBeenCalledTimes(2);
-		expect(inspect(logger.warn.mock.calls)).not.toContain('CONTENU');
+		expect(inspect(logger.warn.mock.calls)).not.toContain('CONTENT');
 		ws.receive({ op: 0, t: 'MESSAGE_CREATE', s: 2, d: {} });
 		expect(events.onDispatch).toHaveBeenCalledTimes(1);
 	});
@@ -255,10 +252,10 @@ describe('GatewayConnection', () => {
 	it.each([
 		['MESSAGE_CREATE', { op: 0, t: 'MESSAGE_CREATE', s: 2, d: {} }],
 		['op 10', { op: 10, d: null }],
-	])('devrait signaler une erreur de notre code en traitant %s', async (name, payload) => {
+	])('should report an error from our own code while handling %s', async (name, payload) => {
 		const ws = await openReady();
 		events.onDispatch.mockImplementation(() => {
-			throw new TypeError('CONTENU');
+			throw new TypeError('CONTENT');
 		});
 		ws.receive(payload);
 		expect(logger.error.mock.calls).toEqual([[`Failed to handle ${name} (TypeError)`]]);
@@ -266,16 +263,16 @@ describe('GatewayConnection', () => {
 		expect(connection.ready).toBe(true);
 	});
 
-	it('devrait continuer si le logger lève', async () => {
+	it('should carry on if the logger throws', async () => {
 		for (const log of Object.values(logger)) {
 			log.mockImplementation(() => {
-				throw new Error('logger en panne');
+				throw new Error('broken logger');
 			});
 		}
 		const ws = await openReady();
 		expect(events.onReady).toHaveBeenCalledTimes(1);
 		expect(connection.lastError).toBe('Could not log: Discord connection ready');
-		ws.receive('CONTENU{');
+		ws.receive('CONTENT{');
 		ws.receive({ op: 7, d: null });
 		const resumed = await nextSocket(750);
 		expect(resumed.sent).toEqual([RESUME]);
@@ -284,8 +281,8 @@ describe('GatewayConnection', () => {
 		expect(connection.lastError).toBe('Discord closed the connection (code 4004)');
 	});
 
-	// La même vérification suit chaque test (setupGateway) ; ici, l'erreur brute le contient.
-	it('ne devrait jamais logger le token', async () => {
+	// The same check follows every test (setupGateway); here, the raw error contains it.
+	it('should never log the token', async () => {
 		getGatewayBot.mockRejectedValueOnce(new Error('Authorization: Bot T0KEN'));
 		await open();
 		expect(logger.warn).toHaveBeenCalledTimes(1);

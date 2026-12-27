@@ -24,7 +24,7 @@ async function findParent(
 	}
 }
 
-/** Rend la sortie du node, ou undefined si l'événement est filtré. */
+/** Returns the node output, or undefined if the event is filtered out. */
 export async function matchEvent(
 	data: IDataObject,
 	settings: TriggerSettings,
@@ -39,7 +39,7 @@ export async function matchEvent(
 	if (!event.accepts(data, settings, botUserId)) return undefined;
 
 	let parentId: string | undefined;
-	// Un fil créé donne lui-même son salon parent, déjà comparé par `accepts`.
+	// A created thread gives its parent channel itself, already compared by `accepts`.
 	if (settings.event !== 'threadCreated') {
 		const isDirect = channelIds.length === 0 || channelIds.includes(data.channel_id as string);
 		if (!isDirect && !includeThreads) return undefined;
@@ -47,7 +47,7 @@ export async function matchEvent(
 		if (!isDirect && !(parentId && channelIds.includes(parentId))) return undefined;
 	}
 
-	// Plusieurs workflows reçoivent le même objet : chacun a sa copie.
+	// Several workflows receive the same object: each gets its own copy.
 	const output = structuredClone(event.output?.(data) ?? data);
 	if (parentId) output.parent_channel_id = parentId;
 	return output;

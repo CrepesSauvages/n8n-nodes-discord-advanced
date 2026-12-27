@@ -1,12 +1,12 @@
 const MAX_SEEN_EVENTS = 1000;
 
-/** Mémoire bornée des événements déjà reçus. */
+/** Bounded memory of the events already received. */
 export class SeenEvents {
 	private readonly keys = new Set<string>();
 
 	isDuplicate(event: string, id: string | undefined): boolean {
 		if (id === undefined) return false;
-		// Un fil a le même identifiant que le message sous lequel il est ouvert.
+		// A thread has the same ID as the message it is opened under.
 		const key = `${event}:${id}`;
 		if (this.keys.has(key)) return true;
 		this.keys.add(key);

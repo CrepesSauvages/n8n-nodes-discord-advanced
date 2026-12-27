@@ -19,34 +19,34 @@ describe('EVENTS', () => {
 		['reactionAdded', 'MESSAGE_REACTION_ADD', undefined],
 		['reactionRemoved', 'MESSAGE_REACTION_REMOVE', undefined],
 		['threadCreated', 'THREAD_CREATE', undefined],
-	] as const)('devrait relier %s à %s et à sa clé de dédoublonnage', (event, dispatch, key) => {
+	] as const)('should map %s to %s and to its dedupe key', (event, dispatch, key) => {
 		expect(EVENTS[event].dispatch).toBe(dispatch);
 		expect(EVENTS[event].dedupeKey({ id: '1' })).toBe(key);
 	});
 });
 
-describe('clé d’un fil et libellés', () => {
-	it('ne devrait dédoublonner qu’un fil nouveau, pour ne pas perdre sa création', () => {
+describe('thread dedupe key and labels', () => {
+	it('should only dedupe a new thread, so as not to lose its creation', () => {
 		expect(EVENTS.threadCreated.dedupeKey({ ...thread, newly_created: true })).toBe('t');
 		expect(EVENTS.threadCreated.dedupeKey({ ...thread, newly_created: undefined })).toBeUndefined();
 	});
 
-	it('ne devrait pas attribuer une réaction retirée à son auteur', () => {
+	it('should not attribute a removed reaction to its author', () => {
 		expect(EVENTS.reactionRemoved.description).toBe('When a reaction is removed from a message');
 	});
 });
 
 describe('messageCreated', () => {
 	it.each([
-		['un bot', { ...message, author: { id: 'u', bot: true } }],
-		['un webhook', { ...message, webhook_id: 'w' }],
-		['un auteur inconnu', without(message, 'author')],
-	])('devrait ignorer %s seulement si ignoreBots est vrai', (_, data) => {
+		['a bot', { ...message, author: { id: 'u', bot: true } }],
+		['a webhook', { ...message, webhook_id: 'w' }],
+		['an unknown author', without(message, 'author')],
+	])('should ignore %s only if ignoreBots is true', (_, data) => {
 		expect(accepts('messageCreated', data)).toBe(false);
 		expect(accepts('messageCreated', data, { ignoreBots: false })).toBe(true);
 	});
 
-	it('devrait toujours ignorer les messages du bot lui-même', () => {
+	it('should always ignore the messages of the bot itself', () => {
 		const own = { ...message, author: { id: 'bot', bot: true } };
 		expect(accepts('messageCreated', own)).toBe(false);
 		expect(accepts('messageCreated', own, { ignoreBots: false })).toBe(false);
@@ -60,27 +60,27 @@ describe('messageCreated', () => {
 		[7, false],
 		[18, false],
 		[undefined, false],
-	])('devrait reconnaître un message ordinaire à son type : %s → %s', (type, expected) => {
+	])('should recognize an ordinary message by its type: %s → %s', (type, expected) => {
 		expect(accepts('messageCreated', { ...message, type })).toBe(expected);
 		expect(accepts('messageCreated', { ...message, type }, { includeSystem: true })).toBe(true);
 	});
 
-	it('devrait appliquer le motif', () => {
-		const pattern = parsePattern('^!(idée|bug)');
+	it('should apply the pattern', () => {
+		const pattern = parsePattern('^!(idea|bug)');
 		expect(accepts('messageCreated', message, { pattern })).toBe(true);
-		expect(accepts('messageCreated', { ...message, content: 'bonjour' }, { pattern })).toBe(false);
+		expect(accepts('messageCreated', { ...message, content: 'hello' }, { pattern })).toBe(false);
 	});
 
-	it('ne devrait rejeter un message sans contenu que s’il y a un motif', () => {
+	it('should reject a message without content only if there is a pattern', () => {
 		const data = without(message, 'content');
 		expect(accepts('messageCreated', data)).toBe(true);
 		expect(accepts('messageCreated', data, { pattern: /undefined|/ })).toBe(false);
 	});
 });
 
-describe('réactions', () => {
+describe('reactions', () => {
 	it.each(['reactionAdded', 'reactionRemoved'] as const)(
-		'devrait toujours ignorer les réactions du bot lui-même : %s',
+		'should always ignore the reactions of the bot itself: %s',
 		(event) => {
 			const own = { ...reaction, user_id: 'bot' };
 			expect(accepts(event, own, { ignoreBots: false })).toBe(false);
@@ -90,10 +90,10 @@ describe('réactions', () => {
 	);
 
 	it.each([
-		['un autre bot', { ...reaction, member: { user: { id: 'u', bot: true } } }],
-		['un membre inconnu', without(reaction, 'member')],
-		['un membre sans utilisateur', { ...reaction, member: {} }],
-	])('devrait ignorer %s à l’ajout seulement', (_, data) => {
+		['another bot', { ...reaction, member: { user: { id: 'u', bot: true } } }],
+		['an unknown member', without(reaction, 'member')],
+		['a member without a user', { ...reaction, member: {} }],
+	])('should ignore %s on add only', (_, data) => {
 		expect(accepts('reactionAdded', data)).toBe(false);
 		expect(accepts('reactionAdded', data, { ignoreBots: false })).toBe(true);
 		expect(accepts('reactionRemoved', data)).toBe(true);
@@ -114,9 +114,9 @@ describe('réactions', () => {
 		['ok:123', custom, true],
 		['<:ok:123>', custom, true],
 		['<a:ok:123>', custom, true],
-		['ancien_nom:123', custom, true],
+		['old_name:123', custom, true],
 		['ok:456', custom, false],
-		['non', custom, false],
+		['nope', custom, false],
 		['123', deleted, true],
 		['ok', deleted, false],
 		['ok', undefined, false],
@@ -132,7 +132,7 @@ describe('réactions', () => {
 		[':ok:', custom, true],
 		[':123:', custom, false],
 		['<a:ok:123>', { id: '7', name: 'ok' }, false],
-	])('devrait comparer le filtre « %s » à %j : %s', (emoji, received, expected) => {
+	])('should compare filter "%s" with %j: %s', (emoji, received, expected) => {
 		for (const event of ['reactionAdded', 'reactionRemoved'] as const) {
 			expect(accepts(event, { ...reaction, emoji: received }, { emoji })).toBe(expected);
 		}
@@ -144,11 +144,11 @@ describe('threadCreated', () => {
 		[true, true],
 		[false, false],
 		[undefined, false],
-	])('devrait n’accepter qu’un fil nouveau : newly_created %s → %s', (newly_created, expected) => {
+	])('should accept only a new thread: newly_created %s → %s', (newly_created, expected) => {
 		expect(accepts('threadCreated', { ...thread, newly_created })).toBe(expected);
 	});
 
-	it('devrait toujours ignorer un fil ouvert par le bot lui-même', () => {
+	it('should always ignore a thread opened by the bot itself', () => {
 		const own = { ...thread, owner_id: 'bot' };
 		expect(accepts('threadCreated', own)).toBe(false);
 		expect(accepts('threadCreated', own, { ignoreBots: false })).toBe(false);
@@ -156,7 +156,7 @@ describe('threadCreated', () => {
 		expect(accepts('threadCreated', without(thread, 'owner_id'))).toBe(true);
 	});
 
-	it('devrait comparer le filtre de salon à parent_id', () => {
+	it('should compare the channel filter with parent_id', () => {
 		expect(accepts('threadCreated', thread, { channelIds: ['x', 'c'] })).toBe(true);
 		expect(accepts('threadCreated', thread, { channelIds: ['t'] })).toBe(false);
 		const orphan = without(thread, 'parent_id');
@@ -168,31 +168,31 @@ describe('threadCreated', () => {
 describe('parsePattern', () => {
 	it.each([
 		['', undefined],
-		['^!(idée|bug)', /^!(idée|bug)/],
-		['/^!IDÉE/i', new RegExp('^!IDÉE', 'i')],
+		['^!(idea|bug)', /^!(idea|bug)/],
+		['/^!IDEA/i', new RegExp('^!IDEA', 'i')],
 		['/a/gimsuy', /a/imsu],
 		['/a/', /a/],
 		['/a/b/i', /a\/b/i],
-		['/ligne 1\nligne 2/i', /ligne 1\nligne 2/i],
+		['/line 1\nline 2/i', /line 1\nline 2/i],
 		['/a/b', /\/a\/b/],
 		['/a/I', /\/a\/I/],
 		['/a', /\/a/],
 		['//', /\/\//],
-		['/^!idée/i ', /^!idée/i],
-		[' /^!idée/i', /^!idée/i],
-		['\n/^!idée/i\r\n', /^!idée/i],
-		['!idée ', /!idée /],
+		['/^!idea/i ', /^!idea/i],
+		[' /^!idea/i', /^!idea/i],
+		['\n/^!idea/i\r\n', /^!idea/i],
+		['!idea ', /!idea /],
 		[' /a/b ', / \/a\/b /],
-	])('devrait lire « %s »', (input, expected) => {
+	])('should read "%s"', (input, expected) => {
 		expect(parsePattern(input)).toEqual(expected);
 	});
 
-	it('devrait donner la même réponse à deux messages de suite', () => {
-		const pattern = parsePattern('/idée/gy');
-		expect([pattern?.test('idée'), pattern?.test('idée')]).toEqual([true, true]);
+	it('should give the same answer to two messages in a row', () => {
+		const pattern = parsePattern('/idea/gy');
+		expect([pattern?.test('idea'), pattern?.test('idea')]).toEqual([true, true]);
 	});
 
-	it.each(['(', '/(/i', '/a/uv'])('devrait signaler un motif invalide : %s', (input) => {
+	it.each(['(', '/(/i', '/a/uv'])('should report an invalid pattern: %s', (input) => {
 		expect(() => parsePattern(input)).toThrow(new UserError('Invalid message pattern'));
 		expect(() => parsePattern(input)).toThrow(UserError);
 	});
@@ -205,7 +205,7 @@ describe('parseEmoji', () => {
 		['ok:123', 'ok:123'],
 		[' \u26A0\uFE0F ', '\u26A0\uFE0F'],
 		['', ''],
-	])('devrait réduire « %s » à « %s »', (input, expected) => {
+	])('should reduce "%s" to "%s"', (input, expected) => {
 		expect(parseEmoji(input)).toBe(expected);
 	});
 });

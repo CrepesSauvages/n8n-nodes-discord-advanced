@@ -1,7 +1,7 @@
 import { isDiscordApiError } from '../../shared/errors';
 import { route, sendDiscordRequest, type Send } from '../../shared/http';
 
-/** Discord réinitialise le token quand le quota d'IDENTIFY est épuisé. */
+/** Discord resets the token when the IDENTIFY quota is used up. */
 const QUOTA_RESERVE = 50;
 
 export interface GatewayBotInfo {
@@ -15,14 +15,14 @@ export interface HubApi {
 	getChannel(channelId: string): Promise<{ id: string; type: number; parent_id?: string | null }>;
 }
 
-/** Rend la raison d'attendre s'il reste trop peu de connexions pour en ouvrir une. */
+/** Returns the reason to wait if too few connections are left to open one. */
 export function lowQuotaReason({ session_start_limit: limit }: GatewayBotInfo): string | undefined {
 	if (limit.remaining > QUOTA_RESERVE) return undefined;
 	const resetAt = new Date(Date.now() + limit.reset_after).toISOString();
 	return `Only ${limit.remaining} Discord connections left for this bot: waiting until ${resetAt} so that Discord does not reset its token`;
 }
 
-/** Le message d'une autre erreur pourrait contenir le token. */
+/** The message of another error could contain the token. */
 export function safeReason(error: unknown): string {
 	return isDiscordApiError(error) ? error.message : 'Unexpected error while connecting to Discord';
 }

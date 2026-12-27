@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { UserError } from 'n8n-workflow';
 import { Hub } from './Hub';
 
-/** À augmenter si l'interface de `Hub` change : un hub déjà ouvert survit à la mise à jour du paquet. */
+/** Bump if the `Hub` interface changes: an already open hub survives the package update. */
 const FORMAT = 1;
 const STORE = Symbol.for('n8n-nodes-discord-advanced.hubs');
 
-/** n8n recharge nos modules à chaque mise à jour : une variable de module ouvrirait une seconde connexion. */
+/** n8n reloads our modules on every update: a module variable would open a second connection. */
 const globals = globalThis as { [STORE]?: { format: number; hubs: Map<string, Hub> } };
 
 export function getHub(token: string): Hub {

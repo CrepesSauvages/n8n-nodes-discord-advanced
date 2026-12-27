@@ -21,7 +21,7 @@ const rejected = async (operation: string, params: Record<string, unknown>) => {
 };
 
 describe('message.send', () => {
-	it('devrait envoyer un message', async () => {
+	it('should send a message', async () => {
 		const { result, calls } = await run('send', { content: 'x' });
 		expect(result).toEqual({ id: '9' });
 		expect(calls[0]).toMatchObject({ method: 'POST', url: `${API}/channels/c/messages` });
@@ -31,7 +31,7 @@ describe('message.send', () => {
 		});
 	});
 
-	it('devrait répondre à un message', async () => {
+	it('should reply to a message', async () => {
 		const { calls } = await run('send', { content: 'x', replyToMessageId: 'm' });
 		expect(calls[0].body).toMatchObject({
 			message_reference: { message_id: 'm' },
@@ -39,7 +39,7 @@ describe('message.send', () => {
 		});
 	});
 
-	it('devrait ne pas notifier l’auteur quand « Notify Author » est désactivé', async () => {
+	it('should not notify the author when "Notify Author" is off', async () => {
 		const { calls } = await run('send', {
 			content: 'x',
 			replyToMessageId: 'm',
@@ -48,25 +48,25 @@ describe('message.send', () => {
 		expect(calls[0].body).toMatchObject({ allowed_mentions: { replied_user: false } });
 	});
 
-	it.each([undefined, null, ' '])('ne devrait pas répondre avec un ID « %o »', async (reply) => {
+	it.each([undefined, null, ' '])('should not reply with ID "%o"', async (reply) => {
 		const { calls } = await run('send', { content: 'x', replyToMessageId: reply });
 		expect(calls[0].body).not.toHaveProperty('message_reference');
 	});
 
-	it('devrait refuser un ID de réponse arrondi', async () => {
+	it('should reject a rounded reply ID', async () => {
 		const reply = Number('1234567890123456789');
 		expect(await rejected('send', { content: 'x', replyToMessageId: reply })).toBe(
 			'Invalid ID: pass it as text, not as a number',
 		);
 	});
 
-	it('devrait refuser un message vide sans rien envoyer', async () => {
+	it('should reject an empty message without sending anything', async () => {
 		expect(await rejected('send', {})).toBe('The message is empty: add some text or an embed');
 	});
 });
 
 describe('message.edit', () => {
-	it('devrait limiter aussi les mentions, sans jamais en ajouter', async () => {
+	it('should restrict mentions too, without ever adding one', async () => {
 		const { calls } = await run('edit', {
 			messageId: 'm',
 			content: 'x',
@@ -77,7 +77,7 @@ describe('message.edit', () => {
 		expect(calls[0].body).toEqual({ content: 'x', allowed_mentions: { parse: ['users'] } });
 	});
 
-	it('devrait refuser une modification vide sans rien envoyer', async () => {
+	it('should reject an empty edit without sending anything', async () => {
 		expect(await rejected('edit', { messageId: 'm' })).toBe('Choose at least one field to update');
 	});
 });
@@ -86,7 +86,7 @@ describe('message.removeReaction', () => {
 	it.each([
 		['👷', '%F0%9F%91%B7'],
 		['<:ok:123>', 'ok%3A123'],
-	])('devrait retirer la réaction %s du bot', async (emoji, encoded) => {
+	])('should remove the %s reaction of the bot', async (emoji, encoded) => {
 		const { calls } = await run('removeReaction', { messageId: 'm', emoji });
 		expect(calls[0]).toMatchObject({
 			method: 'DELETE',
@@ -94,7 +94,7 @@ describe('message.removeReaction', () => {
 		});
 	});
 
-	it('devrait demander l’emoji quand il manque', async () => {
+	it('should ask for the emoji when it is missing', async () => {
 		expect(await rejected('removeReaction', { messageId: 'm', emoji: ' ' })).toBe(
 			'Enter the emoji to remove',
 		);

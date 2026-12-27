@@ -1,12 +1,12 @@
 import type { Subscriber } from './Hub';
 
-/** Un abonné ou un logger en panne ne doit atteindre ni les autres, ni le processus de n8n. */
+/** A broken subscriber or logger must reach neither the others nor the n8n process. */
 export async function protect(subscriber: Subscriber, action: () => unknown): Promise<void> {
 	try {
 		await action();
 	} catch (error) {
 		try {
-			// Le message de l'erreur pourrait citer un contenu : seul son type est loggé.
+			// The error message could quote message content: only its type is logged.
 			subscriber.logger.error(
 				`Discord trigger ${subscriber.key} failed on ${subscriber.event} (${error.name})`,
 			);

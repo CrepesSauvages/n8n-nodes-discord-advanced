@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	resolve: {
-		// n8n charge le build CommonJS ; celui en ESM inonde la sortie d'avertissements de sourcemap.
+		// n8n loads the CommonJS build; the ESM one floods the output with sourcemap warnings.
 		alias: [
 			{
 				find: /^n8n-workflow$/,

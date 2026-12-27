@@ -22,7 +22,7 @@ export function fakeHubApi(overrides: Partial<HubApi> = {}): HubApi {
 	};
 }
 
-/** Les réglages d'un node neuf. */
+/** The settings of a new node. */
 export function triggerSettings(overrides: Partial<TriggerSettings> = {}): TriggerSettings {
 	return {
 		event: 'messageCreated',
@@ -42,7 +42,7 @@ export const message = {
 	type: 0,
 	guild_id: 'g',
 	channel_id: 'c',
-	content: '!idée test',
+	content: '!idea test',
 	author: { id: 'u' },
 };
 export const reaction = {
@@ -61,13 +61,13 @@ export const without = (data: IDataObject, field: string): IDataObject => ({
 
 type FakeResponse = { statusCode: number; body?: unknown; headers?: IDataObject } | Error;
 
-/** Rend les réponses dans l'ordre ; une `Error` est levée telle quelle. */
+/** Returns the responses in order; an `Error` is thrown as is. */
 export function fakeSend(...responses: FakeResponse[]): Send & { calls: IHttpRequestOptions[] } {
 	const calls: IHttpRequestOptions[] = [];
 	const send = async (options: IHttpRequestOptions) => {
 		calls.push(options);
 		const response = responses.shift();
-		if (!response) throw new Error('fakeSend : plus de réponse prévue');
+		if (!response) throw new Error('fakeSend: no response left');
 		if (response instanceof Error) throw response;
 		return { headers: {}, ...response } as IN8nHttpFullResponse;
 	};
@@ -76,7 +76,7 @@ export function fakeSend(...responses: FakeResponse[]): Send & { calls: IHttpReq
 
 const ok = (body: unknown) => ({ statusCode: 200, body, headers: {} }) as IN8nHttpFullResponse;
 
-/** Discord vu du trigger : tout salon demandé est un fil du salon `222`. */
+/** Discord as seen by the trigger: any requested channel is a thread of channel `222`. */
 async function discordApiStub({ url }: IHttpRequestOptions) {
 	if (url.endsWith('/applications/@me')) return ok({ flags: 1 << 19 });
 	if (url.endsWith('/gateway/bot')) {
@@ -95,10 +95,10 @@ interface FakeTrigger {
 
 export function fakeTrigger(options: FakeTrigger = {}) {
 	const { token = 'T0KEN', mode = 'trigger', workflowId = 'wf1' } = options;
-	// Le serveur est obligatoire : « All Servers » sauf mention contraire.
+	// The server is required: "All Servers" unless stated otherwise.
 	const params: Record<string, unknown> = { guildId: 'all', ...options.params };
 	const fake = {
-		/** Comme n8n : lève sans valeur ni repli ; une expression peut valoir `undefined`. */
+		/** Like n8n: throws without value or fallback; an expression may give `undefined`. */
 		getNodeParameter: (name: string, fallback?: unknown) => {
 			if (name in params) return params[name];
 			if (fallback === undefined) throw new Error(`Could not get parameter "${name}"`);
@@ -131,7 +131,7 @@ export function fakeLoadOptions(guildId: unknown, body: unknown) {
 export const channel = (value: unknown) => ({ __rl: true, mode: 'id', value });
 
 interface FakeExecute {
-	/** Les paramètres de chaque item. */
+	/** The parameters of each item. */
 	items: Array<Record<string, unknown>>;
 	responses?: FakeResponse[];
 	continueOnFail?: boolean;
@@ -140,7 +140,7 @@ interface FakeExecute {
 export function fakeExecute({ items, responses = [], continueOnFail = false }: FakeExecute) {
 	const send = fakeSend(...responses);
 	const context = {
-		/** Comme n8n : lève sans valeur ni repli, ne déplie un resourceLocator qu'avec `extractValue`. */
+		/** Like n8n: throws without value or fallback, unwraps a locator only with `extractValue`. */
 		getNodeParameter: (
 			name: string,
 			i: number,

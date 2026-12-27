@@ -15,7 +15,7 @@ const ok = { statusCode: 200, body: { id: '9' } };
 const forbidden = { statusCode: 403, body: { code: 50013, message: 'Missing Permissions' } };
 
 describe('DiscordAdvanced', () => {
-	it('devrait continuer après un item en échec avec « Continue On Fail »', async () => {
+	it('should continue after a failed item with "Continue On Fail"', async () => {
 		const { context } = fakeExecute({
 			items: [send('a'), send('b')],
 			responses: [forbidden, ok],
@@ -34,7 +34,7 @@ describe('DiscordAdvanced', () => {
 		]);
 	});
 
-	it('ne devrait jamais recopier l’erreur brute, qui contient le token', async () => {
+	it('should never copy the raw error, which contains the token', async () => {
 		const { context } = fakeExecute({
 			items: [send('a')],
 			responses: [Object.assign(new Error('Bot SECRET'), { config: 'SECRET' })],
@@ -43,7 +43,7 @@ describe('DiscordAdvanced', () => {
 		expect(JSON.stringify(await node.execute.call(context))).not.toContain('SECRET');
 	});
 
-	it('devrait garder le texte d’une panne réseau, avec ou sans « Continue On Fail »', async () => {
+	it('should keep the text of a network failure, with or without "Continue On Fail"', async () => {
 		const text = 'Discord request failed before a response was received (ECONNRESET)';
 		const reset = () =>
 			Object.assign(new Error('socket hang up Bot SECRET'), {
@@ -64,7 +64,7 @@ describe('DiscordAdvanced', () => {
 		expect(inspect(error, { depth: Infinity })).not.toContain('SECRET');
 	});
 
-	it('devrait nommer l’item en erreur sinon', async () => {
+	it('should name the failing item otherwise', async () => {
 		const { context } = fakeExecute({
 			items: [send('a'), send('b')],
 			responses: [ok, forbidden],
@@ -75,7 +75,7 @@ describe('DiscordAdvanced', () => {
 		expect(error.message).toContain('(Discord code 50013)');
 	});
 
-	it('devrait proposer chaque ressource et ses opérations', () => {
+	it('should offer each resource and its operations', () => {
 		const { properties } = node.description;
 		expect(properties[0]).toMatchObject({ name: 'resource', default: 'message' });
 		expect(properties[1]).toMatchObject({
@@ -90,7 +90,7 @@ describe('DiscordAdvanced', () => {
 		expect(properties.map(({ name }) => name)).not.toContain('description');
 	});
 
-	it('devrait exécuter une opération sur un fil', async () => {
+	it('should run an operation on a thread', async () => {
 		const item = { resource: 'thread', operation: 'listActive', guildId: 'g' };
 		const body = { threads: [{ id: '1' }, { id: '2' }] };
 		const { context } = fakeExecute({ items: [item], responses: [{ statusCode: 200, body }] });
@@ -102,8 +102,8 @@ describe('DiscordAdvanced', () => {
 		]);
 	});
 
-	it('devrait déclarer chaque méthode de liste utilisée par un champ', () => {
-		// Des noms en texte : ni le typage ni les tests de ressource ne voient un oubli.
+	it('should declare every list method used by a field', () => {
+		// Names given as strings: neither the types nor the resource tests would see a missing one.
 		const text = JSON.stringify(node.description.properties);
 		const used = (key: string) =>
 			[...text.matchAll(new RegExp(`"${key}":"(\\w+)"`, 'g'))].map(([, name]) => name);

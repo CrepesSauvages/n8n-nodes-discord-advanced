@@ -16,9 +16,9 @@ const BASE_INTENTS = Intent.GUILDS | Intent.GUILD_MESSAGES | Intent.GUILD_MESSAG
 const CONTENT_INTENTS = BASE_INTENTS | Intent.MESSAGE_CONTENT;
 
 const CONNECT_TIMEOUT_MS = 12_000;
-/** Une republication ne doit pas coûter un IDENTIFY. */
+/** Republishing must not cost an IDENTIFY. */
 const IDLE_MS = 30_000;
-/** n8n relance 4 à 5 fois en 20 s une activation refusée, même après une `UserError`. */
+/** n8n retries a refused activation 4 to 5 times in 20 s, even after a `UserError`. */
 const FAILURE_MEMORY_MS = 30_000;
 const MANUAL_TEST_MS = 600_000;
 
@@ -37,10 +37,10 @@ export interface Subscriber {
 	needsContent: boolean;
 	api: HubApi;
 	logger: Logger;
-	/** Nom Discord, ex. `MESSAGE_CREATE`. */
+	/** Discord name, e.g. `MESSAGE_CREATE`. */
 	event: string;
 	dedupeKey(data: IDataObject): string | undefined;
-	/** Rend la sortie du node, ou undefined si l'événement est filtré. */
+	/** Returns the node output, or undefined if the event is filtered out. */
 	match(data: IDataObject, botUserId: string): Promise<IDataObject | undefined>;
 	deliver(output: IDataObject): void;
 	fail(error: Error): void;
@@ -48,22 +48,22 @@ export interface Subscriber {
 
 interface Member {
 	subscriber: Subscriber;
-	/** Présent tant que `trigger()` attend la connexion. */
+	/** Present while `trigger()` waits for the connection. */
 	pending?: { resolve(): void; reject(error: Error): void };
-	/** Vrai une fois que n8n a branché `emit` et `emitError`. */
+	/** True once n8n has wired up `emit` and `emitError`. */
 	live: boolean;
 	timer?: NodeJS.Timeout;
 }
 
-/** Partage une connexion Discord entre tous les abonnés d'un même bot. */
+/** Shares one Discord connection between all the subscribers of the same bot. */
 export class Hub {
 	private readonly members = new Map<string, Member>();
 	private readonly seen = new SeenEvents();
 	private connection?: GatewayConnection;
-	/** Intents demandés à la connexion ; 0 si elle est arrêtée. */
+	/** Intents requested by the connection; 0 if it is stopped. */
 	private intents = 0;
 	private botUserId = '';
-	/** Un abonné présent, sinon le dernier parti : la connexion s'en sert encore 30 s. */
+	/** A current subscriber, else the last one to leave: the connection still uses it for 30 s. */
 	private contact!: Subscriber;
 	private failure?: { message: string; until: number };
 	private contentRefusedUntil = -Infinity;
@@ -75,7 +75,7 @@ export class Hub {
 		private readonly connect = (options: ConnectionOptions) => new GatewayConnection(options),
 	) {}
 
-	/** Se résout quand la connexion est prête ; rend la fonction de départ. */
+	/** Resolves when the connection is ready; returns the leave function. */
 	async subscribe(subscriber: Subscriber): Promise<() => void> {
 		const now = performance.now();
 		if (this.failure && now < this.failure.until) throw new UserError(this.failure.message);
@@ -92,7 +92,7 @@ export class Hub {
 		const ready = new Promise<void>((resolve, reject) => {
 			member.pending = { resolve, reject };
 		});
-		// Inscrit avant toute attente, sinon le hub pourrait se fermer pendant la vérification.
+		// Registered before any await, otherwise the hub could close during the check.
 		this.members.set(subscriber.key, member);
 		this.contact = subscriber;
 		clearTimeout(this.idleTimer);
@@ -110,7 +110,7 @@ export class Hub {
 		return (this.intents & Intent.MESSAGE_CONTENT) !== 0;
 	}
 
-	/** Ajouter le contenu ferme la session, prête ou en reprise, des abonnés déjà servis. */
+	/** Adding message content closes the ready or resuming session of already served subscribers. */
 	private get wouldCutOthers(): boolean {
 		return !this.asksContent && [...this.members.values()].some(({ pending }) => !pending);
 	}
@@ -125,7 +125,7 @@ export class Hub {
 			if (obstacle) return;
 		}
 		if (needsContent && this.wouldCutOthers) {
-			// Discord doit pouvoir ouvrir une autre session avant que celle-ci soit fermée.
+			// Discord must be able to open another session before this one is closed.
 			const reason = await api.getGatewayBot().then(lowQuotaReason).catch(safeReason);
 			if (!member.pending) return;
 			if (reason && this.wouldCutOthers) {
@@ -137,7 +137,7 @@ export class Hub {
 		if (this.connection?.ready) this.start(member);
 	}
 
-	/** Ne retire jamais un intent : cela coûterait une nouvelle session. */
+	/** Never removes an intent: that would cost a new session. */
 	private request(intents: number): void {
 		if ((this.intents & intents) === intents) return;
 		this.intents = intents;
@@ -170,12 +170,12 @@ export class Hub {
 		clearTimeout(member.timer);
 		member.pending?.resolve();
 		member.pending = undefined;
-		// n8n ne branche `emit` qu'une fois `trigger()` terminé.
+		// n8n only wires up `emit` once `trigger()` has returned.
 		setImmediate(() => {
 			member.live = true;
 		});
 		if (!member.subscriber.manual) return;
-		// n8n n'appelle pas toujours la fonction de départ d'un test arrêté pendant la connexion.
+		// n8n does not always call the leave function of a test stopped while connecting.
 		member.timer = setTimeout(
 			() => this.evict(member, new UserError('No matching Discord event within 10 minutes')),
 			MANUAL_TEST_MS,
@@ -203,7 +203,7 @@ export class Hub {
 	}
 
 	private stop(message: string): void {
-		this.connection?.close(); // Elle vit encore si c'est la vérification qui a refusé le token.
+		this.connection?.close(); // It is still alive if the check is what rejected the token.
 		this.intents = 0;
 		this.failure = { message, until: performance.now() + FAILURE_MEMORY_MS };
 		for (const member of this.members.values()) this.evict(member, new UserError(message));
@@ -232,7 +232,7 @@ export class Hub {
 		subscriber.deliver(output);
 	}
 
-	/** Retire un abonné que le hub ne peut plus servir, et l'en informe. */
+	/** Removes a subscriber the hub can no longer serve, and tells it. */
 	private evict(member: Member, error: Error): void {
 		const { subscriber, pending, live } = member;
 		this.remove(member);

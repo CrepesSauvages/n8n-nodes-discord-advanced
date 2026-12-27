@@ -52,7 +52,7 @@ With Git Bash on Windows, prefix the `docker cp` and `docker exec` commands with
 ## Project rules
 
 - No runtime dependency. Import `discord-api-types` with `import type` only.
-- UI text and errors in English. Code comments, test names and commit messages in French (`type: description`).
+- Everything in English: code, comments, test names (`should …`), UI text, errors and commit messages (`type: description`).
 - Never put the token or message text in an error or a log.
 - Add tests with your code.
 

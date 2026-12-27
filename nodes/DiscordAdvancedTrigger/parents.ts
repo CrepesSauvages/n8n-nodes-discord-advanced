@@ -2,12 +2,12 @@ import { sleep } from 'n8n-workflow';
 import { isDiscordApiError } from '../shared/errors';
 import type { HubApi } from './gateway/hubApi';
 
-/** Fil d'annonces, fil public, fil privé. */
+/** Announcement thread, public thread, private thread. */
 export const THREAD_TYPES: readonly unknown[] = [10, 11, 12];
 const MAX_CHANNELS = 5000;
 const RETRY_DELAY_MS = 1000;
 
-/** Un second essai après une panne passagère : réseau (statut 0) ou erreur du serveur. */
+/** A second try after a temporary failure: network (status 0) or server error. */
 async function getChannel(channelId: string, api: HubApi) {
 	return await api.getChannel(channelId).catch(async (error: unknown) => {
 		if (!isDiscordApiError(error) || (error.status !== 0 && error.status < 500)) throw error;
@@ -18,16 +18,16 @@ async function getChannel(channelId: string, api: HubApi) {
 
 async function findParent(channelId: string, api: HubApi): Promise<string | undefined> {
 	const { type, parent_id: parentId } = await getChannel(channelId, api);
-	// Le parent d'un salon ordinaire est sa catégorie.
+	// The parent of an ordinary channel is its category.
 	return THREAD_TYPES.includes(type) ? (parentId ?? undefined) : undefined;
 }
 
-/** Mémoire bornée du salon parent de chaque fil. */
+/** Bounded memory of the parent channel of each thread. */
 export class ParentChannels {
-	/** Garde les promesses : deux messages reçus à la suite partagent la même recherche. */
+	/** Keeps the promises: two messages received back to back share the same lookup. */
 	private readonly lookups = new Map<string, Promise<string | undefined>>();
 
-	/** Rend undefined si ce n'est pas un fil. */
+	/** Returns undefined if it is not a thread. */
 	async parentOf(channelId: string, api: HubApi): Promise<string | undefined> {
 		let lookup = this.lookups.get(channelId);
 		if (!lookup) {

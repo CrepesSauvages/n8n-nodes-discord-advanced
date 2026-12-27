@@ -2,7 +2,7 @@ import { createHubApi } from '../../../nodes/DiscordAdvancedTrigger/gateway/hubA
 import { fakeSend } from '../../helpers/contexts';
 
 describe('createHubApi', () => {
-	it('devrait construire l’en-tête « Bot <token> » et appeler les bonnes routes', async () => {
+	it('should build the "Bot <token>" header and call the right routes', async () => {
 		const gateway = { url: 'wss://g', session_start_limit: { remaining: 1, reset_after: 0 } };
 		const channel = { id: '5', type: 11, parent_id: '4' };
 		const send = fakeSend(
@@ -25,7 +25,7 @@ describe('createHubApi', () => {
 		}
 	});
 
-	it("ne devrait jamais laisser fuir l'en-tête d'une erreur réseau", async () => {
+	it('should never leak the header of a network error', async () => {
 		const brute = Object.assign(new Error('socket hang up'), {
 			config: { headers: { Authorization: 'Bot SECRET' } },
 		});

@@ -30,7 +30,7 @@ let realHub: Hub;
 let active: ReturnType<typeof fakeSubscriber>;
 let leave: () => void;
 
-/** Abonne un workflow qui lit le contenu et rend de quoi suivre son attente. */
+/** Subscribes a workflow that reads message content; returns what tracks its wait. */
 function addReader(target = realHub, key = 'b') {
 	const reader = fakeSubscriber(key, { api, needsContent: true });
 	const settled = vi.fn();
@@ -38,7 +38,7 @@ function addReader(target = realHub, key = 'b') {
 	return { reader, settled };
 }
 
-/** Retient la réponse de /gateway/bot, une fois : le reste du temps, le quota est bon. */
+/** Holds the /gateway/bot response, once: the rest of the time, the quota is fine. */
 function holdQuota() {
 	let settle: { resolve(info: unknown): void; reject(error: Error): void };
 	getGatewayBot.mockImplementationOnce(
@@ -58,7 +58,7 @@ function expectRefusal(settled: ReturnType<typeof vi.fn>, text: string) {
 
 setupHub();
 
-// La vraie connexion : la fausse ne montrerait pas qu'une session saine a été fermée.
+// The real connection: the fake one would not show that a healthy session was closed.
 beforeEach(async () => {
 	vi.stubGlobal('WebSocket', FakeWebSocket);
 	getGatewayBot.mockReset().mockResolvedValue(quota(1000));
@@ -77,21 +77,21 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe("Hub : ajout du contenu à une session qui sert d'autres workflows", () => {
+describe('Hub: adding message content to a session that serves other workflows', () => {
 	it.each<[string, () => unknown, string]>([
-		['le quota est bas', () => getGatewayBot.mockResolvedValue(quota(50, TWENTY_HOURS)), LOW_QUOTA],
+		['the quota is low', () => getGatewayBot.mockResolvedValue(quota(50, TWENTY_HOURS)), LOW_QUOTA],
 		[
-			"l'API est en panne",
+			'the API is down',
 			() => getGatewayBot.mockRejectedValue(new DiscordApiError('Service down', 503)),
 			'Service down',
 		],
 		[
-			"l'erreur est inconnue",
+			'the error is unknown',
 			() => getGatewayBot.mockRejectedValue(new Error('Authorization: Bot T0KEN')),
 			UNKNOWN,
 		],
-		['la réponse est illisible', () => getGatewayBot.mockResolvedValue({}), UNKNOWN],
-	])('devrait garder la session et ne refuser que le nouveau si %s', async (_, arrange, text) => {
+		['the response is unreadable', () => getGatewayBot.mockResolvedValue({}), UNKNOWN],
+	])('should keep the session and refuse only the new one if %s', async (_, arrange, text) => {
 		arrange();
 		const { settled } = addReader();
 		await wait(0);
@@ -104,7 +104,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		expect(sockets).toHaveLength(1);
 	});
 
-	it('devrait garder aussi une session en cours de reprise', async () => {
+	it('should also keep a session that is resuming', async () => {
 		getGatewayBot.mockResolvedValue(quota(50, TWENTY_HOURS));
 		sockets[0].serverClose(4000);
 		const { settled } = addReader();
@@ -119,7 +119,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		expect(active.deliver).toHaveBeenCalledTimes(1);
 	});
 
-	it("devrait garder la session si le quota n'arrive qu'après les 12 s", async () => {
+	it('should keep the session if the quota only arrives after the 12 s', async () => {
 		let answer: (info: unknown) => void = () => {};
 		getGatewayBot.mockImplementation(
 			async () => await new Promise((resolve) => (answer = resolve)),
@@ -134,7 +134,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		expect(sockets[0].closedWith).toBeUndefined();
 	});
 
-	it("devrait laisser la connexion réessayer s'il n'y a pas de session à perdre", async () => {
+	it('should let the connection retry if there is no session to lose', async () => {
 		getGatewayBot.mockRejectedValueOnce(new DiscordApiError('Service down', 503));
 		const { settled } = addReader(new Hub('T0KEN', onIdle));
 		await wait(1000);
@@ -146,7 +146,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		expect(settled).toHaveBeenCalledWith(expect.any(Function));
 	});
 
-	it('devrait changer de session si le quota le permet', async () => {
+	it('should change session if the quota allows it', async () => {
 		getGatewayBot.mockResolvedValue(quota(51, TWENTY_HOURS));
 		const { settled } = addReader();
 		await wait(5000);
@@ -160,7 +160,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		await wait(0);
 		expect(active.deliver).toHaveBeenCalledTimes(1);
 
-		// Republié : la session a déjà le contenu, le quota ne compte plus.
+		// Republished: the session already has message content, the quota no longer matters.
 		getGatewayBot.mockResolvedValue(quota(50, TWENTY_HOURS));
 		const again = addReader();
 		await wait(0);
@@ -168,7 +168,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		expect(sockets).toHaveLength(2);
 	});
 
-	it("devrait laisser la connexion réessayer si l'autre workflow attend encore la première", async () => {
+	it('should let the connection retry if the other workflow is still waiting for the first', async () => {
 		const target = new Hub('T0KEN', onIdle);
 		const plain = target.subscribe(fakeSubscriber('a', { api }));
 		await wait(0);
@@ -183,11 +183,11 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		expect(settled).toHaveBeenCalledWith(expect.any(Function));
 	});
 
-	it("devrait laisser la connexion réessayer si le hub n'a plus d'abonné", async () => {
+	it('should let the connection retry if the hub has no subscriber left', async () => {
 		leave();
 		getGatewayBot.mockRejectedValueOnce(new DiscordApiError('Service down', 503));
 		const { settled } = addReader();
-		await wait(6000); // 5 s entre deux IDENTIFY, puis au plus 1 s avant le nouvel essai.
+		await wait(6000); // 5 s between two IDENTIFY, then at most 1 s before the new try.
 		expect(settled).not.toHaveBeenCalled();
 		sockets[1].receive(HELLO);
 		sockets[1].receive(READY);
@@ -197,12 +197,12 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 	});
 
 	it.each(['low', 'fail'] as const)(
-		"devrait accepter un lecteur si un autre a obtenu le contenu pendant l'attente du quota (%s)",
+		'should accept a reader if another got message content while waiting for the quota (%s)',
 		async (outcome) => {
 			const read = holdQuota();
 			const slow = addReader();
 			await wait(0);
-			const quick = addReader(realHub, 'c'); // Son quota est bon : le hub change de session.
+			const quick = addReader(realHub, 'c'); // Its quota is fine: the hub changes session.
 			await wait(0);
 			expect(sockets[0].closedWith).toBe(1000);
 			read[outcome]();
@@ -217,7 +217,7 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		},
 	);
 
-	it("devrait accepter le lecteur si l'autre workflow part pendant l'attente du quota", async () => {
+	it('should accept the reader if the other workflow leaves while waiting for the quota', async () => {
 		const read = holdQuota();
 		const { settled } = addReader();
 		await wait(0);

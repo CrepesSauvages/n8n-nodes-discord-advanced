@@ -58,7 +58,7 @@ afterEach(() => {
 
 describe('DiscordAdvancedTrigger', () => {
 	it.each(['trigger', 'manual'] as const)(
-		"devrait s'abonner avec une clé propre au workflow, au node et au mode : %s",
+		'should subscribe with a key specific to the workflow, node and mode: %s',
 		async (mode) => {
 			const subscribe = vi.spyOn(Hub.prototype, 'subscribe');
 			await activate(fakeTrigger({ mode }));
@@ -70,21 +70,21 @@ describe('DiscordAdvancedTrigger', () => {
 		},
 	);
 
-	it('devrait émettre avec le contexte au moment de l’événement', async () => {
+	it('should emit through the context as it is when the event arrives', async () => {
 		const fake = fakeTrigger();
 		await activate(fake);
 		const early = fake.emit.mockImplementation(() => {
-			throw new Error('ancien emit');
+			throw new Error('old emit');
 		});
 		fake.emit = vi.fn();
-		// Un salon ordinaire : rien n'est ajouté à la sortie.
+		// An ordinary channel: nothing is added to the output.
 		const data = { ...message, channel_type: 0 };
 		await dispatch(data);
 		expect(early).not.toHaveBeenCalled();
 		expect(fake.emit).toHaveBeenCalledWith([[{ json: data }]]);
 	});
 
-	it('devrait transmettre un échec définitif à emitError', async () => {
+	it('should pass a fatal failure to emitError', async () => {
 		const fake = fakeTrigger();
 		await activate(fake);
 		const early = fake.emitError;
@@ -96,7 +96,7 @@ describe('DiscordAdvancedTrigger', () => {
 		expect(fake.emitError.mock.calls[0][0].message).toMatch('Discord rejected the bot token');
 	});
 
-	it('devrait fermer sans appel réseau et sans rejeter', async () => {
+	it('should close without any network call and without rejecting', async () => {
 		const fake = fakeTrigger();
 		const { closeFunction } = await activate(fake);
 		const calls = fake.helpers.httpRequest.mock.calls.length;
@@ -107,7 +107,7 @@ describe('DiscordAdvancedTrigger', () => {
 	});
 
 	it.each(['', '  \n', undefined])(
-		'devrait refuser un credential sans token (%o)',
+		'should reject a credential without a token (%o)',
 		async (token) => {
 			const subscribe = vi.spyOn(Hub.prototype, 'subscribe');
 			const fake = fakeTrigger();
@@ -119,32 +119,32 @@ describe('DiscordAdvancedTrigger', () => {
 		},
 	);
 
-	it('ne devrait demander le contenu que pour les messages', async () => {
+	it('should request message content only for messages', async () => {
 		const subscribe = vi.spyOn(Hub.prototype, 'subscribe');
 		await activate(fakeTrigger({ params: { event: 'reactionAdded', readContent: true } }));
 		expect(subscribe.mock.calls[0][0].needsContent).toBe(false);
 		expect(sockets[0].sent).toContainEqual(identify(1537));
 	});
 
-	it('devrait demander le contenu pour les messages, sauf si on ne le lit pas', async () => {
+	it('should request message content for messages, unless it is not read', async () => {
 		const subscribe = vi.spyOn(Hub.prototype, 'subscribe');
 		await activate(fakeTrigger());
 		await activate(fakeTrigger({ params: { readContent: false }, workflowId: 'wf2' }));
 		expect(subscribe.mock.calls.map(([s]) => s.needsContent)).toEqual([true, false]);
 	});
 
-	it('devrait ignorer un motif resté enregistré quand le contenu n’est pas lu', async () => {
+	it('should ignore a pattern left saved when message content is not read', async () => {
 		const fake = fakeTrigger({ params: { readContent: false, pattern: '^x' } });
 		await activate(fake);
 		await dispatch(message);
 		expect(fake.emit).toHaveBeenCalledTimes(1);
 	});
 
-	it('devrait construire la liste des événements depuis EVENTS', () => {
+	it('should build the event list from EVENTS', () => {
 		expect(eventOptions.map((o) => o.value)).toEqual(Object.keys(EVENTS));
 	});
 
-	it('devrait masquer les réglages inutiles à l’événement choisi', () => {
+	it('should hide the settings that do not apply to the chosen event', () => {
 		const shown = (event: string) =>
 			node.description.properties
 				.filter((p: INodeProperties) => p.displayOptions?.show?.event?.includes(event) ?? true)
@@ -168,16 +168,16 @@ describe('DiscordAdvancedTrigger', () => {
 		expect(shown('threadCreated')).toEqual(common);
 	});
 
-	it('devrait proposer « All Servers » en premier, dans le trigger seulement', async () => {
-		const { context } = fakeLoadOptions('', [{ id: '1', name: 'Serveur' }]);
+	it('should offer "All Servers" first, in the trigger only', async () => {
+		const { context } = fakeLoadOptions('', [{ id: '1', name: 'Server' }]);
 		expect(await node.methods.loadOptions.getGuilds.call(context)).toEqual([
 			{ name: 'All Servers', value: 'all' },
-			{ name: 'Serveur', value: '1' },
+			{ name: 'Server', value: '1' },
 		]);
 	});
 
 	it.each([{}, { event: 'reactionRemoved' as const }])(
-		'devrait lire tous les réglages quand n8n ne transmet pas les champs masqués (%o)',
+		'should read all settings when n8n does not pass the hidden fields (%o)',
 		(params) => {
 			expect(readSettings.call(fakeTrigger({ params }).context)).toEqual(triggerSettings(params));
 		},
@@ -187,49 +187,49 @@ describe('DiscordAdvancedTrigger', () => {
 	const notBoolean = 'it must be true or false';
 
 	it.each([
-		['serveur en nombre', 'Server Name or ID', notId, { guildId: 123 }],
-		['serveur indéfini', 'Server Name or ID', notId, { guildId: undefined }],
-		['serveur fait d’espaces', 'Server Name or ID', notId, { guildId: ' ' }],
-		['serveur donné par son nom', 'Server Name or ID', notId, { guildId: 'Mon serveur' }],
-		['salon en nombre', 'Channel Names or IDs', notId, { channelIds: [123] }],
-		['salon vide', 'Channel Names or IDs', notId, { channelIds: [''] }],
-		['salon donné par son nom', 'Channel Names or IDs', notId, { channelIds: '#general' }],
-		['liste en JSON', 'Channel Names or IDs', notId, { channelIds: '["222","333"]' }],
-		['virgule en trop', 'Channel Names or IDs', notId, { channelIds: '222,' }],
-		['texte de salons vide', 'Channel Names or IDs', notId, { channelIds: '' }],
-		['salons indéfinis', 'Channel Names or IDs', notId, { channelIds: undefined }],
-		['emoji en nombre', 'Emoji', 'it must be text', { event: 'reactionAdded', emoji: 123 }],
-		['motif en nombre', 'Message Pattern', 'it must be text', { pattern: 123 }],
-		['fils indéfinis', 'Include Threads', notBoolean, { includeThreads: undefined }],
-		['bots indéfinis', 'Ignore Bots', notBoolean, { ignoreBots: undefined }],
-		['système en nombre', 'Include System Messages', notBoolean, { includeSystem: 0 }],
-		['contenu indéfini', 'Read Message Content', notBoolean, { readContent: undefined }],
-		['contenu en texte', 'Read Message Content', notBoolean, { readContent: 'false' }],
+		['server as a number', 'Server Name or ID', notId, { guildId: 123 }],
+		['server undefined', 'Server Name or ID', notId, { guildId: undefined }],
+		['server made of whitespace', 'Server Name or ID', notId, { guildId: ' ' }],
+		['server given by its name', 'Server Name or ID', notId, { guildId: 'My server' }],
+		['channel as a number', 'Channel Names or IDs', notId, { channelIds: [123] }],
+		['empty channel', 'Channel Names or IDs', notId, { channelIds: [''] }],
+		['channel given by its name', 'Channel Names or IDs', notId, { channelIds: '#general' }],
+		['list as JSON', 'Channel Names or IDs', notId, { channelIds: '["222","333"]' }],
+		['extra comma', 'Channel Names or IDs', notId, { channelIds: '222,' }],
+		['empty channel text', 'Channel Names or IDs', notId, { channelIds: '' }],
+		['channels undefined', 'Channel Names or IDs', notId, { channelIds: undefined }],
+		['emoji as a number', 'Emoji', 'it must be text', { event: 'reactionAdded', emoji: 123 }],
+		['pattern as a number', 'Message Pattern', 'it must be text', { pattern: 123 }],
+		['threads undefined', 'Include Threads', notBoolean, { includeThreads: undefined }],
+		['bots undefined', 'Ignore Bots', notBoolean, { ignoreBots: undefined }],
+		['system as a number', 'Include System Messages', notBoolean, { includeSystem: 0 }],
+		['message content undefined', 'Read Message Content', notBoolean, { readContent: undefined }],
+		['message content as text', 'Read Message Content', notBoolean, { readContent: 'false' }],
 	])(
-		'devrait refuser à l’activation un réglage inexploitable venu d’une expression : %s',
+		'should reject at activation an unusable setting coming from an expression: %s',
 		async (_, field, requirement, params) => {
 			await refused(params, `Invalid "${field}" setting: ${requirement}`);
 		},
 	);
 
-	it('devrait refuser un serveur vide, que l’éditeur réécrit parfois tout seul', async () => {
+	it('should reject an empty server, which the editor sometimes writes on its own', async () => {
 		await refused({ guildId: '' }, 'Choose a server, or "All Servers"');
 	});
 
-	it('devrait refuser un serveur que n8n ne transmet pas', () => {
+	it('should reject a server that n8n does not pass', () => {
 		const fake = fakeTrigger();
 		fake.getNodeParameter = (_, fallback) => fallback;
 		expect(() => readSettings.call(fake.context)).toThrow('Choose a server, or "All Servers"');
 	});
 
 	it.each(['toString', 'memberJoined', undefined])(
-		'devrait refuser un événement inconnu (%o)',
+		'should reject an unknown event (%o)',
 		async (event) => {
 			await refused({ event }, 'Unknown event: choose one from the list');
 		},
 	);
 
-	it('devrait livrer les événements de tous les serveurs avec « All Servers »', async () => {
+	it('should deliver the events of all servers with "All Servers"', async () => {
 		const fake = fakeTrigger({ params: { guildId: 'all' } });
 		await activate(fake);
 		await dispatch({ ...message, id: 'm1', guild_id: '1' });
@@ -237,12 +237,12 @@ describe('DiscordAdvancedTrigger', () => {
 		expect(fake.emit).toHaveBeenCalledTimes(2);
 	});
 
-	it('devrait accepter des salons donnés en texte par une expression', () => {
+	it('should accept channels given as text by an expression', () => {
 		const { context } = fakeTrigger({ params: { channelIds: '222, 333' } });
 		expect(readSettings.call(context).channelIds).toEqual(['222', '333']);
 	});
 
-	it('devrait ouvrir une seule connexion pour un token collé avec des espaces', async () => {
+	it('should open a single connection for a token pasted with spaces', async () => {
 		const first = fakeTrigger({ token: ' T0KEN\n' });
 		const second = fakeTrigger({ workflowId: 'wf2' });
 		await activate(first);
@@ -253,7 +253,7 @@ describe('DiscordAdvancedTrigger', () => {
 		expect(second.emit).toHaveBeenCalledTimes(1);
 	});
 
-	it('devrait chercher une seule fois le salon parent pour deux workflows', async () => {
+	it('should look up the parent channel only once for two workflows', async () => {
 		const params = { event: 'reactionAdded', channelIds: ['222'] };
 		const fakes = [fakeTrigger({ params }), fakeTrigger({ params, workflowId: 'wf2' })];
 		for (const fake of fakes) await activate(fake);

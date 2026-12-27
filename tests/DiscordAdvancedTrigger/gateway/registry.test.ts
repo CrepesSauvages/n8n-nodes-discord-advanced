@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe('getHub', () => {
-	it('devrait rendre le même hub pour le même token, même après rechargement du module', async () => {
+	it('should return the same hub for the same token, even after the module is reloaded', async () => {
 		const first = getHub('T');
 		vi.resetModules();
 		const again = await import('../../../nodes/DiscordAdvancedTrigger/gateway/registry');
@@ -19,20 +19,20 @@ describe('getHub', () => {
 		expect(again.getHub('U')).not.toBe(first);
 	});
 
-	it('ne devrait jamais garder le token en clair', () => {
+	it('should never keep the token in clear text', () => {
 		getHub('SECRET');
 		const keys = [...(globals[STORE]?.hubs.keys() ?? [])];
 		expect(keys).toHaveLength(1);
 		expect(keys.join()).not.toContain('SECRET');
 	});
 
-	it('devrait demander un redémarrage si le format a changé', () => {
+	it('should ask for a restart if the format changed', () => {
 		globals[STORE] = { format: 0, hubs: new Map() };
 		expect(() => getHub('T')).toThrow('Restart n8n to finish updating n8n-nodes-discord-advanced');
 		expect(() => getHub('T')).toThrow(UserError);
 	});
 
-	it('devrait oublier un hub 30 s après le départ de son dernier abonné', async () => {
+	it('should forget a hub 30 s after its last subscriber left', async () => {
 		vi.useFakeTimers();
 		const first = getHub('T');
 		const refused = fakeSubscriber('a', { needsContent: true, api: contentApi(0) });

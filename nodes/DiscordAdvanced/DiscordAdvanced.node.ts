@@ -19,15 +19,15 @@ import { message } from './resources/message';
 import { thread } from './resources/thread';
 import type { Resource } from './resources/types';
 
-/** Ajouter une ressource ne demande que de l'ajouter ici. */
+/** Adding a resource only takes adding it here. */
 const resources: Resource[] = [message, thread];
 
-/** `removeReaction` devient « Remove Reaction ». */
+/** `removeReaction` becomes "Remove Reaction". */
 const label = (value: string) =>
 	value.replace(/([A-Z])/g, ' $1').replace(/^./, (first) => first.toUpperCase());
 
 const operationField = ({ name, operations }: Resource): INodeProperties => {
-	// Des identifiants seuls : le lint ne sait pas lire `default: liste[0]`.
+	// Identifiers only: the lint cannot read `default: list[0]`.
 	const [first] = Object.keys(operations);
 	return {
 		displayName: 'Operation',
@@ -92,11 +92,11 @@ export class DiscordAdvanced implements INodeType {
 				const result = await run.call(this, i);
 				output.push(...[result].flat().map((json) => ({ json, pairedItem })));
 			} catch (error) {
-				// Le message seul : une erreur HTTP brute contient le token.
+				// Message only: a raw HTTP error contains the token.
 				const text = (error as Error).message;
 				if (!this.continueOnFail()) {
 					const failure = new NodeOperationError(this.getNode(), text, { itemIndex: i });
-					// n8n remplace un texte contenant ECONNRESET, etc. par un conseil de réessai, risqué pour un POST.
+					// n8n replaces a message containing ECONNRESET, etc. with advice to retry, which is risky for a POST.
 					failure.message = text;
 					throw failure;
 				}

@@ -18,7 +18,7 @@ import { logger } from '../helpers/gateway';
 
 type Overrides = Partial<TriggerSettings>;
 
-const inThread = { ...message, channel_id: 'fil' };
+const inThread = { ...message, channel_id: 'thread' };
 
 const getChannel = vi.fn<HubApi['getChannel']>();
 const api = fakeHubApi({ getChannel });
@@ -31,28 +31,28 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	getChannel.mockReset().mockImplementation(async (id) => ({
 		id,
-		...(id === 'fil' ? { type: 11, parent_id: 'c' } : { type: 0, parent_id: 'cat' }),
+		...(id === 'thread' ? { type: 11, parent_id: 'c' } : { type: 0, parent_id: 'cat' }),
 	}));
 	parents = new ParentChannels();
 });
 
-describe('matchEvent : serveur, salon et fil', () => {
+describe('matchEvent: server, channel and thread', () => {
 	it.each([
 		['messageCreated', message],
 		['reactionAdded', reaction],
 		['reactionRemoved', reaction],
 		['threadCreated', thread],
-	] as const)('devrait rejeter un événement sans serveur : %s', async (event, data) => {
+	] as const)('should reject an event without a server: %s', async (event, data) => {
 		await expect(match(data, { event })).resolves.toEqual(data);
 		await expect(match(without(data, 'guild_id'), { event })).resolves.toBeUndefined();
 	});
 
-	it('devrait filtrer par serveur et par salon', async () => {
+	it('should filter by server and by channel', async () => {
 		await expect(match(message, { guildId: 'g', channelIds: ['x', 'c'] })).resolves.toEqual(
 			message,
 		);
-		await expect(match(message, { guildId: 'autre' })).resolves.toBeUndefined();
-		await expect(match(message, { channelIds: ['autre'] })).resolves.toBeUndefined();
+		await expect(match(message, { guildId: 'other' })).resolves.toBeUndefined();
+		await expect(match(message, { channelIds: ['other'] })).resolves.toBeUndefined();
 		await expect(match(message, { channelIds: ['cat'] })).resolves.toBeUndefined();
 		await expect(
 			match(without(message, 'channel_id'), { channelIds: ['c'] }),
@@ -60,22 +60,19 @@ describe('matchEvent : serveur, salon et fil', () => {
 	});
 
 	it.each([
-		['un message d’un salon ordinaire', 'messageCreated', message],
-		['une réaction', 'reactionAdded', reaction],
-		['un message d’un fil dont la recherche échoue', 'messageCreated', inThread],
-	] as const)(
-		'ne devrait pas prendre un ID vide pour « sans parent » : %s',
-		async (_, event, data) => {
-			getChannel.mockImplementation(async (id) => {
-				if (id === 'fil') throw new DiscordApiError('Missing Access', 403);
-				return { id, type: 0, parent_id: 'cat' };
-			});
-			await expect(match(data, { event, channelIds: ['222', ''] })).resolves.toBeUndefined();
-		},
-	);
+		['a message from an ordinary channel', 'messageCreated', message],
+		['a reaction', 'reactionAdded', reaction],
+		['a message from a thread whose lookup fails', 'messageCreated', inThread],
+	] as const)('should not take an empty ID for "no parent": %s', async (_, event, data) => {
+		getChannel.mockImplementation(async (id) => {
+			if (id === 'thread') throw new DiscordApiError('Missing Access', 403);
+			return { id, type: 0, parent_id: 'cat' };
+		});
+		await expect(match(data, { event, channelIds: ['222', ''] })).resolves.toBeUndefined();
+	});
 
-	it('devrait accepter un message et une réaction dans un fil du salon choisi', async () => {
-		const added = { ...reaction, channel_id: 'fil' };
+	it('should accept a message and a reaction in a thread of the chosen channel', async () => {
+		const added = { ...reaction, channel_id: 'thread' };
 		const settings = { channelIds: ['c'] };
 		await expect(match(inThread, settings)).resolves.toEqual({
 			...inThread,
@@ -85,19 +82,19 @@ describe('matchEvent : serveur, salon et fil', () => {
 			...added,
 			parent_channel_id: 'c',
 		});
-		await expect(match(inThread, { channelIds: ['autre'] })).resolves.toBeUndefined();
+		await expect(match(inThread, { channelIds: ['other'] })).resolves.toBeUndefined();
 	});
 
-	it('devrait ne comparer que channel_id si « inclure les fils » est désactivé', async () => {
+	it('should compare only channel_id if "include threads" is off', async () => {
 		const settings = { includeThreads: false };
 		await expect(match(inThread, { ...settings, channelIds: ['c'] })).resolves.toBeUndefined();
 		expect(getChannel).not.toHaveBeenCalled();
 		const output = { ...inThread, parent_channel_id: 'c' };
-		await expect(match(inThread, { ...settings, channelIds: ['fil'] })).resolves.toEqual(output);
+		await expect(match(inThread, { ...settings, channelIds: ['thread'] })).resolves.toEqual(output);
 		await expect(match(inThread, settings)).resolves.toEqual(output);
 	});
 
-	it('devrait rendre une copie complète, sans toucher à l’objet reçu', async () => {
+	it('should return a full copy, without touching the received object', async () => {
 		const received = structuredClone(inThread);
 		const first = await match(received);
 		const second = await match(received);
@@ -107,7 +104,7 @@ describe('matchEvent : serveur, salon et fil', () => {
 		expect(first?.author).not.toBe(second?.author);
 	});
 
-	it("devrait partir de la sortie propre à l'événement s'il en a une", async ({
+	it('should start from the output specific to the event, if it has one', async ({
 		onTestFinished,
 	}) => {
 		onTestFinished(() => {
@@ -118,13 +115,13 @@ describe('matchEvent : serveur, salon et fil', () => {
 	});
 });
 
-describe('matchEvent : règles propres à l’événement', () => {
-	it('devrait ignorer les réactions du bot lui-même', async () => {
+describe('matchEvent: event-specific rules', () => {
+	it('should ignore the reactions of the bot itself', async () => {
 		const own = { ...reaction, user_id: 'bot' };
 		await expect(match(own, { event: 'reactionRemoved' })).resolves.toBeUndefined();
 	});
 
-	it('devrait comparer le salon parent d’un fil créé, sans aucune recherche', async () => {
+	it('should compare the parent channel of a created thread, without any lookup', async () => {
 		const settings = { event: 'threadCreated', includeThreads: false } as const;
 		await expect(match(thread, { ...settings, channelIds: ['c'] })).resolves.toEqual(thread);
 		await expect(match(thread, settings)).resolves.toStrictEqual(thread);
@@ -137,8 +134,8 @@ describe('matchEvent : règles propres à l’événement', () => {
 	});
 });
 
-describe('matchEvent : recherche du salon parent', () => {
-	it('devrait livrer dans l’ordre deux messages du même fil, avec un seul appel', async () => {
+describe('matchEvent: parent channel lookup', () => {
+	it('should deliver two messages of the same thread in order, with a single call', async () => {
 		let answer = () => {};
 		getChannel.mockImplementation(
 			async (id) =>
@@ -157,34 +154,34 @@ describe('matchEvent : recherche du salon parent', () => {
 		expect(getChannel).toHaveBeenCalledTimes(1);
 	});
 
-	it('ne devrait rien chercher pour un message d’un salon ordinaire', async () => {
+	it('should look up nothing for a message from an ordinary channel', async () => {
 		await expect(match({ ...message, channel_type: 0 })).resolves.toBeDefined();
 		await expect(
-			match({ ...message, channel_type: 0 }, { channelIds: ['autre'] }),
+			match({ ...message, channel_type: 0 }, { channelIds: ['other'] }),
 		).resolves.toBeUndefined();
 		expect(getChannel).not.toHaveBeenCalled();
 	});
 
 	it.each([
-		['un message sans channel_type', 'messageCreated', inThread],
-		['un message dans un fil', 'messageCreated', { ...inThread, channel_type: 11 }],
-		['une réaction', 'reactionAdded', { ...reaction, channel_id: 'fil' }],
-	] as const)('devrait chercher le parent pour %s', async (_, event, data) => {
+		['a message without channel_type', 'messageCreated', inThread],
+		['a message in a thread', 'messageCreated', { ...inThread, channel_type: 11 }],
+		['a reaction', 'reactionAdded', { ...reaction, channel_id: 'thread' }],
+	] as const)('should look up the parent for %s', async (_, event, data) => {
 		await expect(match(data, { event })).resolves.toMatchObject({ parent_channel_id: 'c' });
-		expect(getChannel.mock.calls).toEqual([['fil']]);
+		expect(getChannel.mock.calls).toEqual([['thread']]);
 	});
 
-	it('devrait rejeter et avertir si le parent est introuvable, puis réessayer', async () => {
+	it('should reject and warn if the parent cannot be found, then try again', async () => {
 		getChannel.mockRejectedValueOnce(new DiscordApiError('Missing Access', 403));
 		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeUndefined();
 		expect(logger.warn.mock.calls).toEqual([
-			['Discord event dropped: could not find the parent of channel fil: Missing Access'],
+			['Discord event dropped: could not find the parent of channel thread: Missing Access'],
 		]);
 		expect(getChannel).toHaveBeenCalledTimes(1);
 		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeDefined();
 	});
 
-	it('devrait réessayer une fois, 1 s après une panne passagère', async ({ onTestFinished }) => {
+	it('should retry once, 1 s after a temporary failure', async ({ onTestFinished }) => {
 		vi.useFakeTimers();
 		onTestFinished(() => void vi.useRealTimers());
 		getChannel.mockRejectedValueOnce(new DiscordApiError('Bad Gateway', 502));
@@ -197,7 +194,9 @@ describe('matchEvent : recherche du salon parent', () => {
 		expect(logger.warn).not.toHaveBeenCalled();
 	});
 
-	it('devrait abandonner après deux échecs réseau, sans les garder', async ({ onTestFinished }) => {
+	it('should give up after two network failures, without keeping them', async ({
+		onTestFinished,
+	}) => {
 		vi.useFakeTimers();
 		onTestFinished(() => void vi.useRealTimers());
 		const reset = new DiscordApiError('Discord request failed (ECONNRESET)', 0);
@@ -211,24 +210,24 @@ describe('matchEvent : recherche du salon parent', () => {
 	});
 
 	it.each([
-		['un 404', new DiscordApiError('Unknown Channel', 404)],
-		['un 429', new DiscordApiError('Discord rate limit', 429)],
-		['une autre erreur', new Error('panne')],
-	])('ne devrait pas réessayer après %s', async (_, error) => {
+		['a 404', new DiscordApiError('Unknown Channel', 404)],
+		['a 429', new DiscordApiError('Discord rate limit', 429)],
+		['another error', new Error('outage')],
+	])('should not retry after %s', async (_, error) => {
 		getChannel.mockRejectedValue(error);
 		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeUndefined();
 		expect(getChannel).toHaveBeenCalledTimes(1);
 	});
 
 	it.each<[string, Overrides]>([
-		['sans filtre de salon', {}],
-		['posté directement dans un salon choisi', { channelIds: ['fil'] }],
-	])('devrait accepter un message %s même si le parent est introuvable', async (_, settings) => {
+		['without a channel filter', {}],
+		['posted directly in a chosen channel', { channelIds: ['thread'] }],
+	])('should accept a message %s even if the parent cannot be found', async (_, settings) => {
 		getChannel.mockRejectedValue(new Error('Authorization: Bot T0KEN'));
 		await expect(match(inThread, settings)).resolves.toStrictEqual(inThread);
 		expect(logger.warn.mock.calls).toEqual([
 			[
-				'Discord event sent without parent_channel_id: could not find the parent of channel fil: Unexpected error while connecting to Discord',
+				'Discord event sent without parent_channel_id: could not find the parent of channel thread: Unexpected error while connecting to Discord',
 			],
 		]);
 		const logged = inspect(logger.warn.mock.calls);
@@ -236,11 +235,11 @@ describe('matchEvent : recherche du salon parent', () => {
 		expect(logged).not.toContain(message.content);
 	});
 
-	it('ne devrait pas chercher le parent d’un message déjà écarté', async () => {
+	it('should not look up the parent of a message already discarded', async () => {
 		await expect(
 			match({ ...inThread, author: { id: 'u', bot: true } }, { channelIds: ['c'] }),
 		).resolves.toBeUndefined();
-		await expect(match(inThread, { guildId: 'autre' })).resolves.toBeUndefined();
+		await expect(match(inThread, { guildId: 'other' })).resolves.toBeUndefined();
 		expect(getChannel).not.toHaveBeenCalled();
 	});
 });

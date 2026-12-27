@@ -37,8 +37,8 @@ function expectError(error: Error, type: typeof UserError | typeof OperationalEr
 
 setupHub();
 
-describe('Hub sans connexion', () => {
-	it('devrait échouer après 12 s, puis ne garder qu’un abonné au nouvel essai', async () => {
+describe('Hub without a connection', () => {
+	it('should fail after 12 s, then keep only one subscriber on the new try', async () => {
 		const first = fakeSubscriber('a');
 		const done = vi.fn();
 		const failure = failureOf(first).finally(done);
@@ -63,7 +63,7 @@ describe('Hub sans connexion', () => {
 		expect(second.fail).not.toHaveBeenCalled();
 	});
 
-	it('devrait expliquer une attente sans cause connue', async () => {
+	it('should explain a wait with no known cause', async () => {
 		const failure = failureOf(fakeSubscriber('a'));
 		await wait(12_000);
 		expectError(
@@ -73,7 +73,7 @@ describe('Hub sans connexion', () => {
 		);
 	});
 
-	it('devrait échouer tout de suite si le quota est bas, sans toucher aux workflows actifs', async () => {
+	it('should fail right away if the quota is low, without touching the active workflows', async () => {
 		const active = fakeSubscriber('a');
 		await activate(active);
 		const failure = failureOf(reader('b'));
@@ -89,21 +89,21 @@ describe('Hub sans connexion', () => {
 		expect(active.fail).not.toHaveBeenCalled();
 	});
 
-	it("devrait faire échouer l'attente d'un abonné remplacé", async () => {
+	it('should fail the pending subscription of a replaced subscriber', async () => {
 		const failure = failureOf(fakeSubscriber('a'));
 		await activate(fakeSubscriber('a'));
 		expect(await failure).toBeInstanceOf(OperationalError);
 	});
 });
 
-describe('Hub et abonné en panne', () => {
-	const broken = async () => await Promise.reject(new TypeError('message privé'));
+describe('Hub and a broken subscriber', () => {
+	const broken = async () => await Promise.reject(new TypeError('private message'));
 
 	it.each([
 		{ step: 'match', overrides: { match: broken } },
-		{ step: 'match (synchrone)', overrides: { match: () => JSON.parse('message privé') } },
-		{ step: 'deliver', overrides: { deliver: () => JSON.parse('message privé') } },
-	])('devrait isoler un abonné dont $step lève', async ({ overrides }) => {
+		{ step: 'match (synchronous)', overrides: { match: () => JSON.parse('private message') } },
+		{ step: 'deliver', overrides: { deliver: () => JSON.parse('private message') } },
+	])('should isolate a subscriber whose $step throws', async ({ overrides }) => {
 		const other = fakeSubscriber('b');
 		await activate(fakeSubscriber('a', overrides));
 		await activate(other);
@@ -112,22 +112,22 @@ describe('Hub et abonné en panne', () => {
 		expect(other.deliver).toHaveBeenCalledTimes(1);
 		expect(logger.error).toHaveBeenCalledTimes(1);
 		expect(inspect(logger.error.mock.calls)).toMatch(/a:node:trigger.*(Type|Syntax)Error/);
-		expect(inspect(logger.error.mock.calls)).not.toContain('privé');
+		expect(inspect(logger.error.mock.calls)).not.toContain('private');
 	});
 
-	it('devrait survivre à une clé de doublon qui lève et à un logger en panne', async () => {
+	it('should survive a dedupe key that throws and a broken logger', async () => {
 		const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
-		const explode = () => JSON.parse('message privé');
+		const explode = () => JSON.parse('private message');
 		const a = fakeSubscriber('a', { dedupeKey: explode, logger: { ...logger, error: explode } });
 		await activate(a);
 		expect(() => connection.dispatch({ id: '1' })).not.toThrow();
 		await wait(0);
 		expect(a.deliver).not.toHaveBeenCalled();
 		expect(emitWarning).toHaveBeenCalledTimes(1);
-		expect(inspect(emitWarning.mock.calls)).not.toContain('privé');
+		expect(inspect(emitWarning.mock.calls)).not.toContain('private');
 	});
 
-	it('devrait prévenir tous les abonnés même si fail lève', async () => {
+	it('should notify all subscribers even if fail throws', async () => {
 		const other = fakeSubscriber('b');
 		await activate(fakeSubscriber('a', { fail: () => JSON.parse('') }));
 		await activate(other);
@@ -137,8 +137,8 @@ describe('Hub et abonné en panne', () => {
 	});
 });
 
-describe('Hub et contenu des messages', () => {
-	it('devrait refuser le contenu sans toucher aux autres', async () => {
+describe('Hub and message content', () => {
+	it('should refuse message content without touching the others', async () => {
 		const other = fakeSubscriber('a');
 		await activate(other);
 		expectError(await failureOf(reader('b', contentApi(1 << 17))), UserError, CONTENT_TEXT);
@@ -150,14 +150,14 @@ describe('Hub et contenu des messages', () => {
 	});
 
 	it.each([new DiscordApiError('Discord request failed', 503), new Error('ECONNRESET')])(
-		'devrait demander le contenu quand même si la vérification échoue (%s)',
+		'should request message content anyway if the check fails (%s)',
 		async (error) => {
 			await activate(reader('a', rejectingApi(error)));
 			expect(connect.mock.calls[0][0].intents).toBe(34305);
 		},
 	);
 
-	it('devrait se replier après 4014', async () => {
+	it('should fall back after 4014', async () => {
 		const [plain, content] = [fakeSubscriber('a'), reader('b')];
 		await activate(plain);
 		await activate(content);
@@ -178,12 +178,12 @@ describe('Hub et contenu des messages', () => {
 		expect(content.deliver).not.toHaveBeenCalled();
 	});
 
-	it('devrait mémoriser le refus du contenu 30 s, sans gêner les autres', async () => {
+	it('should remember the message content refusal for 30 s, without disturbing the others', async () => {
 		const refused = failureOf(reader('a'));
 		await wait(0);
 		connection.stop(4014);
 		expectError(await refused, UserError, CONTENT_TEXT);
-		// Personne n'attend plus : une session coûterait un IDENTIFY pour rien.
+		// Nobody is waiting anymore: a session would cost an IDENTIFY for nothing.
 		expect(connection.reidentify).not.toHaveBeenCalled();
 		await wait(29_000);
 		expectError(await failureOf(reader('a')), UserError, CONTENT_TEXT);
@@ -197,27 +197,30 @@ describe('Hub et contenu des messages', () => {
 	});
 });
 
-describe('Hub après un arrêt définitif', () => {
+describe('Hub after a fatal stop', () => {
 	it.each([
 		{ code: 4004, text: TOKEN_TEXT },
 		{ code: 4011, text: SHARDING_TEXT },
 		{ code: 4013, text: 'Discord closed the connection (code 4013)' },
 		{ code: 4014, text: 'Discord closed the connection (code 4014)' },
-	])('devrait tout arrêter sur $code sans contenu demandé', async ({ code, text }) => {
-		const active = [fakeSubscriber('a'), fakeSubscriber('b')];
-		for (const subscriber of active) await activate(subscriber);
-		connection.ready = false;
-		const waiting = failureOf(fakeSubscriber('c'));
-		connection.stop(code);
-		expectError(await waiting, UserError, text);
-		for (const { fail } of active) {
-			expect(fail).toHaveBeenCalledTimes(1);
-			expectError(fail.mock.calls[0][0], UserError, text);
-		}
-		expect(connection.reidentify).not.toHaveBeenCalled();
-	});
+	])(
+		'should stop everything on $code with no message content requested',
+		async ({ code, text }) => {
+			const active = [fakeSubscriber('a'), fakeSubscriber('b')];
+			for (const subscriber of active) await activate(subscriber);
+			connection.ready = false;
+			const waiting = failureOf(fakeSubscriber('c'));
+			connection.stop(code);
+			expectError(await waiting, UserError, text);
+			for (const { fail } of active) {
+				expect(fail).toHaveBeenCalledTimes(1);
+				expectError(fail.mock.calls[0][0], UserError, text);
+			}
+			expect(connection.reidentify).not.toHaveBeenCalled();
+		},
+	);
 
-	it("devrait mémoriser l'échec 30 s", async () => {
+	it('should remember the failure for 30 s', async () => {
 		const failure = failureOf(fakeSubscriber('a'));
 		connection.stop(4004);
 		await failure;
@@ -233,20 +236,23 @@ describe('Hub après un arrêt définitif', () => {
 	it.each([
 		{ code: 4004, text: TOKEN_TEXT },
 		{ code: 4014, text: CONTENT_TEXT },
-	])('devrait mémoriser 30 s un $code reçu après le dernier départ', async ({ code, text }) => {
-		const leave = await activate(reader('a'));
-		leave();
-		await wait(20_000);
-		connection.stop(code);
-		await wait(29_999);
-		expect(onIdle).not.toHaveBeenCalled();
-		expectError(await failureOf(reader('a')), UserError, text);
-	});
+	])(
+		'should remember for 30 s a $code received after the last subscriber left',
+		async ({ code, text }) => {
+			const leave = await activate(reader('a'));
+			leave();
+			await wait(20_000);
+			connection.stop(code);
+			await wait(29_999);
+			expect(onIdle).not.toHaveBeenCalled();
+			expectError(await failureOf(reader('a')), UserError, text);
+		},
+	);
 
-	it('devrait traiter un token refusé à la vérification comme un 4004', async () => {
+	it('should treat a token rejected during the check like a 4004', async () => {
 		const other = fakeSubscriber('a');
 		await activate(other);
-		// Simple objet : l'API d'un module rechargé a sa propre classe DiscordApiError.
+		// Plain object: the API of a reloaded module has its own DiscordApiError class.
 		const api = rejectingApi(Object.assign(new Error('401: Unauthorized'), { status: 401 }));
 		expectError(await failureOf(reader('b', api)), UserError, TOKEN_TEXT);
 		expectError(other.fail.mock.calls[0][0], UserError, TOKEN_TEXT);
@@ -256,7 +262,7 @@ describe('Hub après un arrêt définitif', () => {
 		expect(connect).toHaveBeenCalledTimes(1);
 	});
 
-	it('devrait se replier avec la vraie connexion, 5 s après le refus', async () => {
+	it('should fall back with the real connection, 5 s after the refusal', async () => {
 		vi.stubGlobal('WebSocket', FakeWebSocket);
 		const sockets = FakeWebSocket.instances;
 		const realHub = new Hub('T0KEN', onIdle);
@@ -281,7 +287,7 @@ describe('Hub après un arrêt définitif', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it("devrait attendre que n8n écoute avant d'annoncer l'arrêt", async () => {
+	it('should wait for n8n to listen before announcing the stop', async () => {
 		const a = fakeSubscriber('a');
 		const started = hub.subscribe(a);
 		connection.becomeReady();

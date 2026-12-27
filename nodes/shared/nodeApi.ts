@@ -5,7 +5,7 @@ export async function discordApi<T>(
 	this: IExecuteFunctions | ILoadOptionsFunctions,
 	request: DiscordRequest,
 ): Promise<T> {
-	// Hors du transport : une erreur de credential serait sinon prise pour une panne réseau.
+	// Outside the transport: a credential error would otherwise be mistaken for a network failure.
 	await this.getCredentials('discordBotApi');
 	return await sendDiscordRequest<T>(
 		async (options) =>
@@ -14,7 +14,7 @@ export async function discordApi<T>(
 	);
 }
 
-/** Réponses aux interactions : le token est dans l'URL, celui du bot n'est pas envoyé. */
+/** Interaction responses: the token is in the URL, the bot token is not sent. */
 export async function webhookApi<T>(this: IExecuteFunctions, request: DiscordRequest): Promise<T> {
 	return await sendDiscordRequest<T>(
 		async (options) => await this.helpers.httpRequest(options),

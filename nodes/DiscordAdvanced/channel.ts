@@ -22,7 +22,7 @@ export const channelField = (
 	],
 });
 
-/** `extractValue` : sans lui n8n rend l'objet du resourceLocator. */
+/** `extractValue`: without it n8n returns the resourceLocator object. */
 export function readChannelId(this: IExecuteFunctions, i: number): unknown {
 	return this.getNodeParameter('channelId', i, '', { extractValue: true });
 }

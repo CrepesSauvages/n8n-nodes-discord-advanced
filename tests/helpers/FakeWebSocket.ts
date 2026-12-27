@@ -1,6 +1,6 @@
 /**
- * Comme le vrai de Node : pendant la connexion, `close()` émet `error` puis `close` 1006 avant de rendre
- * la main ; ensuite, il n'émet rien tout de suite et l'événement peut ne jamais venir.
+ * Like the real Node one: while connecting, `close()` emits `error` then `close` 1006 before
+ * returning; afterwards, it emits nothing right away and the event may never come.
  */
 export class FakeWebSocket extends EventTarget {
 	static instances: FakeWebSocket[] = [];
@@ -22,7 +22,7 @@ export class FakeWebSocket extends EventTarget {
 		if (this.connecting) this.refuse();
 	}
 
-	/** Une chaîne est transmise telle quelle, pour simuler un payload illisible. */
+	/** A string is passed through as is, to simulate an unreadable payload. */
 	receive(payload: unknown) {
 		this.connecting = false;
 		const data = typeof payload === 'string' ? payload : JSON.stringify(payload);

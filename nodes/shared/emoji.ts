@@ -1,4 +1,4 @@
-/** Accepte la forme copiée depuis Discord : `<:nom:id>` ou `<a:nom:id>` devient `nom:id`. */
+/** Accepts the form copied from Discord: `<:name:id>` or `<a:name:id>` becomes `name:id`. */
 export function parseEmoji(input: string): string {
 	return input.trim().replace(/^<a?:(\w+:\d+)>$/, '$1');
 }

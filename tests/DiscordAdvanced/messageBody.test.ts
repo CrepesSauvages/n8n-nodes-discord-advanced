@@ -11,103 +11,100 @@ const read = (params: Record<string, unknown>, kind: BodyKind = 'create') =>
 const embed = { title: 't' };
 
 describe('readMessageBody', () => {
-	it('devrait autoriser les seuls utilisateurs par défaut', () => {
+	it('should allow only users by default', () => {
 		expect(read({ content: 'x' })).toEqual({
 			content: 'x',
 			allowed_mentions: { parse: ['users'] },
 		});
 	});
 
-	it('devrait autoriser rôles et everyone sur demande', () => {
+	it('should allow roles and everyone on request', () => {
 		const allowedMentions = ['users', 'roles', 'everyone'];
 		expect(read({ content: 'x', allowedMentions }).allowed_mentions).toEqual({
 			parse: allowedMentions,
 		});
 	});
 
-	it('ne devrait rien autoriser quand l’expression des mentions ne rend rien', () => {
+	it('should allow nothing when the mentions expression returns nothing', () => {
 		expect(read({ content: 'x', allowedMentions: undefined }).allowed_mentions).toEqual({
 			parse: [],
 		});
 	});
 
-	it('devrait refuser des mentions qui ne sont pas une liste', () => {
+	it('should reject mentions that are not a list', () => {
 		expect(() => read({ content: 'x', allowedMentions: 'everyone' })).toThrow(
 			'Allowed Mentions must be a list',
 		);
 	});
 
 	it.each([
-		['un objet', embed],
-		['une liste', [embed]],
-		['un objet en texte', JSON.stringify(embed)],
-		['une liste en texte', JSON.stringify([embed])],
-	])('devrait accepter un embed seul : %s', (_titre, embeds) => {
+		['an object', embed],
+		['a list', [embed]],
+		['an object as text', JSON.stringify(embed)],
+		['a list as text', JSON.stringify([embed])],
+	])('should accept a single embed: %s', (_titre, embeds) => {
 		expect(read({ embeds }).embeds).toEqual([embed]);
 	});
 
-	it.each(['', '  ', undefined, null, []])('devrait ignorer des embeds vides (%o)', (embeds) => {
+	it.each(['', '  ', undefined, null, []])('should ignore empty embeds (%o)', (embeds) => {
 		expect(read({ content: 'x', embeds })).not.toHaveProperty('embeds');
 	});
 
-	it('devrait refuser un JSON invalide', () => {
+	it('should reject invalid JSON', () => {
 		expect(() => read({ embeds: '{title' })).toThrow('Embeds must be valid JSON');
 	});
 
 	it.each(['[1]', '"abc"', '[null]', '[[]]', 'null', 5])(
-		'devrait refuser des embeds qui ne sont pas des objets (%o)',
+		'should reject embeds that are not objects (%o)',
 		(embeds) => {
 			expect(() => read({ embeds })).toThrow('Embeds must be an object or a list of objects');
 		},
 	);
 
 	it.each([
-		['vide', {}],
-		['fait d’espaces', { content: ' \n ' }],
-		['sans valeur', { content: undefined, embeds: '[]' }],
-		['nul', { content: null }],
-	])('devrait refuser un message %s', (_titre, params) => {
+		['empty', {}],
+		['made of whitespace', { content: ' \n ' }],
+		['without a value', { content: undefined, embeds: '[]' }],
+		['null', { content: null }],
+	])('should reject a message that is %s', (_titre, params) => {
 		expect(() => read(params)).toThrow('The message is empty: add some text or an embed');
 	});
 
 	it.each([
 		[0, '0'],
 		[false, 'false'],
-	])('devrait convertir %o en texte', (content, texte) => {
+	])('should convert %o to text', (content, texte) => {
 		expect(read({ content }).content).toBe(texte);
 	});
 
-	it.each([{ a: 1 }, ['a']])('devrait refuser un texte qui est %o', (content) => {
+	it.each([{ a: 1 }, ['a']])('should reject a text that is %o', (content) => {
 		expect(() => read({ content })).toThrow('Text must be text, not an object or a list');
 	});
 
 	it.each([
-		['texte seul, embeds gardés par défaut', { content: 'x' }, { content: 'x' }],
-		['embeds retirés', { embedsMode: 'remove' }, { embeds: [] }],
-		['embeds remplacés', { embedsMode: 'replace', embeds: embed }, { embeds: [embed] }],
+		['text only, embeds kept by default', { content: 'x' }, { content: 'x' }],
+		['embeds removed', { embedsMode: 'remove' }, { embeds: [] }],
+		['embeds replaced', { embedsMode: 'replace', embeds: embed }, { embeds: [embed] }],
 		[
-			'embeds ignorés en « Keep »',
+			'embeds ignored with "Keep"',
 			{ content: 'x', embedsMode: 'keep', embeds: embed },
 			{ content: 'x' },
 		],
-	])(
-		'devrait n’envoyer à la modification que les champs demandés : %s',
-		(_titre, params, fields) => {
-			expect(read(params, 'edit')).toEqual({ ...fields, allowed_mentions: { parse: ['users'] } });
-		},
-	);
+	])('should send only the requested fields when editing: %s', (_titre, params, fields) => {
+		expect(read(params, 'edit')).toEqual({ ...fields, allowed_mentions: { parse: ['users'] } });
+	});
 
-	it.each([[[]], ['[]']])('devrait refuser un remplacement par une liste vide (%o)', (embeds) => {
+	it.each([[[]], ['[]']])('should reject replacing with an empty list (%o)', (embeds) => {
 		expect(() => read({ content: 'x', embedsMode: 'replace', embeds }, 'edit')).toThrow(
 			'Embeds is empty: choose "Remove" to remove the embeds',
 		);
 	});
 
-	it('devrait refuser une modification vide', () => {
+	it('should reject an empty edit', () => {
 		expect(() => read({ content: ' ' }, 'edit')).toThrow('Choose at least one field to update');
 	});
 
-	it('devrait refuser un remplacement sans embed', () => {
+	it('should reject a replacement without an embed', () => {
 		expect(() => read({ content: 'x', embedsMode: 'replace', embeds: ' ' }, 'edit')).toThrow(
 			'Embeds must be valid JSON',
 		);
@@ -117,7 +114,7 @@ describe('readMessageBody', () => {
 describe('messageFields', () => {
 	const names = (kind: BodyKind) => messageFields('r', ['o'], kind).map(({ name }) => name);
 
-	it('devrait décrire texte, embeds et mentions, sans champ de réponse', () => {
+	it('should describe text, embeds and mentions, with no reply field', () => {
 		expect(names('create')).toEqual(['content', 'embeds', 'allowedMentions']);
 		expect(names('edit')).toEqual(['content', 'embedsMode', 'embeds', 'allowedMentions']);
 	});
@@ -125,19 +122,19 @@ describe('messageFields', () => {
 	const field = (kind: BodyKind, name: string) =>
 		messageFields('r', ['o'], kind).find((property) => property.name === name);
 
-	it('devrait n’autoriser que les utilisateurs sur un node neuf', () => {
+	it('should allow only users on a new node', () => {
 		expect(field('create', 'allowedMentions')?.default).toEqual(['users']);
 		expect(field('edit', 'allowedMentions')?.default).toEqual(['users']);
 	});
 
-	it('devrait n’afficher les embeds à la modification que pour « Replace »', () => {
+	it('should show the embeds when editing only for "Replace"', () => {
 		expect(field('edit', 'embeds')?.displayOptions?.show).toMatchObject({
 			embedsMode: ['replace'],
 		});
 		expect(field('create', 'embeds')?.displayOptions?.show).not.toHaveProperty('embedsMode');
 	});
 
-	it('devrait n’afficher les champs que pour les opérations demandées', () => {
+	it('should show the fields only for the requested operations', () => {
 		for (const field of messageFields('r', ['o'], 'edit')) {
 			expect(field.displayOptions?.show).toMatchObject({ resource: ['r'], operation: ['o'] });
 		}

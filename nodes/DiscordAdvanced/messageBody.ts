@@ -62,7 +62,7 @@ export function messageFields(
 	];
 }
 
-/** Texte venu d'une expression : jamais de « [object Object] » envoyé à Discord. */
+/** Text coming from an expression: never send "[object Object]" to Discord. */
 export const toText = (value: unknown, label: string): string => {
 	if (value === undefined || value === null) return '';
 	if (typeof value === 'object') {
@@ -95,7 +95,7 @@ function parseEmbeds(this: IExecuteFunctions, raw: unknown): IDataObject[] {
 const isBlank = (value: unknown) =>
 	value === undefined || value === null || (typeof value === 'string' && !value.trim());
 
-/** Les embeds à envoyer ; `undefined` : ne pas toucher au champ. */
+/** The embeds to send; `undefined`: leave the field untouched. */
 function readEmbeds(this: IExecuteFunctions, i: number, kind: BodyKind): IDataObject[] | undefined {
 	if (kind === 'edit') {
 		const mode = this.getNodeParameter('embedsMode', i, 'keep');
@@ -104,7 +104,7 @@ function readEmbeds(this: IExecuteFunctions, i: number, kind: BodyKind): IDataOb
 		const raw = this.getNodeParameter('embeds', i, '');
 		if (isBlank(raw)) throw new UserError('Embeds must be valid JSON');
 		const list = parseEmbeds.call(this, raw);
-		// Une expression vide vaut `[]` : ne pas retirer les embeds sans le dire.
+		// An empty expression evaluates to `[]`: do not remove the embeds silently.
 		if (!list.length) {
 			throw new UserError('Embeds is empty: choose "Remove" to remove the embeds');
 		}

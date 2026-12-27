@@ -21,7 +21,7 @@ const rejected = async (operation: string, params: Record<string, unknown>) => {
 };
 
 describe('thread.create', () => {
-	it('devrait ouvrir un fil sous un message, sans type', async () => {
+	it('should open a thread under a message, without a type', async () => {
 		const { result, calls } = await run('create', { name: 'HOME-42', messageId: 'm' });
 		expect(result).toEqual({ id: '9' });
 		expect(calls[0]).toMatchObject({
@@ -31,7 +31,7 @@ describe('thread.create', () => {
 		expect(calls[0].body).toEqual({ name: 'HOME-42' });
 	});
 
-	it('devrait envoyer la durée choisie comme un nombre', async () => {
+	it('should send the chosen duration as a number', async () => {
 		const { calls } = await run('create', { name: 'n', messageId: 'm', autoArchive: '1440' });
 		expect(calls[0].body).toEqual({ name: 'n', auto_archive_duration: 1440 });
 	});
@@ -40,7 +40,7 @@ describe('thread.create', () => {
 		[undefined, 11],
 		['public', 11],
 		['private', 12],
-	])('devrait ouvrir un fil seul (%s → type %i)', async (threadType, type) => {
+	])('should open a standalone thread (%s → type %i)', async (threadType, type) => {
 		const params = threadType ? { threadType } : {};
 		const { calls } = await run('create', { name: 'n', startFrom: 'channel', ...params });
 		expect(calls[0]).toMatchObject({ method: 'POST', url: `${API}/channels/c/threads` });
@@ -48,7 +48,7 @@ describe('thread.create', () => {
 	});
 
 	it.each(['Private', null, undefined, 12])(
-		'ne devrait pas ouvrir de fil avec le type « %s »',
+		'should not open a thread with type "%s"',
 		async (threadType) => {
 			expect(await rejected('create', { name: 'n', startFrom: 'channel', threadType })).toBe(
 				'Thread Type must be public or private',
@@ -57,7 +57,7 @@ describe('thread.create', () => {
 	);
 
 	it.each(['', undefined])(
-		'ne devrait jamais ouvrir un fil seul avec un ID de message « %s »',
+		'should never open a standalone thread with message ID "%s"',
 		async (messageId) => {
 			expect(await rejected('create', { name: 'n', startFrom: 'message', messageId })).toBe(
 				'Invalid ID: it cannot be empty, "." or ".."',
@@ -65,11 +65,11 @@ describe('thread.create', () => {
 		},
 	);
 
-	it.each(['', ' ', undefined])('devrait demander un nom (« %s »)', async (name) => {
+	it.each(['', ' ', undefined])('should ask for a name ("%s")', async (name) => {
 		expect(await rejected('create', { name, messageId: 'm' })).toBe('Enter a thread name');
 	});
 
-	it('devrait refuser une durée inconnue', async () => {
+	it('should reject an unknown duration', async () => {
 		expect(await rejected('create', { name: 'n', messageId: 'm', autoArchive: 30 })).toBe(
 			'Auto-Archive After must be 60, 1440, 4320 or 10080',
 		);
@@ -77,7 +77,7 @@ describe('thread.create', () => {
 });
 
 describe('thread.createForumPost', () => {
-	it('devrait créer un post avec ses mentions dans « message »', async () => {
+	it('should create a post with its mentions inside "message"', async () => {
 		const { calls } = await run('createForumPost', {
 			name: 'n',
 			content: 'x',
@@ -96,12 +96,12 @@ describe('thread.createForumPost', () => {
 	it.each([
 		[['1', '2'], ['1', '2']],
 		[7, ['7']],
-	])('devrait accepter les tags %o', async (appliedTags, expected) => {
+	])('should accept the tags %o', async (appliedTags, expected) => {
 		const { calls } = await run('createForumPost', { name: 'n', content: 'x', appliedTags });
 		expect(calls[0].body).toMatchObject({ applied_tags: expected });
 	});
 
-	it.each(['', ' , ', [], undefined])('ne devrait pas envoyer de tags pour %o', async (tags) => {
+	it.each(['', ' , ', [], undefined])('should not send tags for %o', async (tags) => {
 		const { calls } = await run('createForumPost', {
 			name: 'n',
 			content: 'x',
@@ -110,14 +110,14 @@ describe('thread.createForumPost', () => {
 		expect(calls[0].body).not.toHaveProperty('applied_tags');
 	});
 
-	it('devrait refuser un tag arrondi', async () => {
+	it('should reject a rounded tag', async () => {
 		const appliedTags = [Number('1234567890123456789')];
 		expect(await rejected('createForumPost', { name: 'n', content: 'x', appliedTags })).toBe(
 			'Invalid ID: pass it as text, not as a number',
 		);
 	});
 
-	it('devrait refuser un post sans message', async () => {
+	it('should reject a post without a message', async () => {
 		expect(await rejected('createForumPost', { name: 'n' })).toBe(
 			'The message is empty: add some text or an embed',
 		);
@@ -126,23 +126,23 @@ describe('thread.createForumPost', () => {
 
 describe('thread.update', () => {
 	const update = async (updateFields: Record<string, unknown>) => {
-		const { calls } = await run('update', { threadId: 'fil', updateFields });
-		expect(calls[0]).toMatchObject({ method: 'PATCH', url: `${API}/channels/fil` });
+		const { calls } = await run('update', { threadId: 'thread', updateFields });
+		expect(calls[0]).toMatchObject({ method: 'PATCH', url: `${API}/channels/thread` });
 		return calls[0].body;
 	};
 
-	it('devrait archiver sans toucher au nom', async () => {
+	it('should archive without touching the name', async () => {
 		expect(await update({ archived: true })).toEqual({ archived: true });
 	});
 
-	it('devrait verrouiller et archiver ensemble', async () => {
+	it('should lock and archive together', async () => {
 		expect(await update({ archived: true, locked: true })).toEqual({
 			archived: true,
 			locked: true,
 		});
 	});
 
-	it('devrait envoyer les valeurs fausses, le nom et la durée', async () => {
+	it('should send false values, the name and the duration', async () => {
 		const fields = { name: 'n', archived: false, locked: false, autoArchive: '10080' };
 		expect(await update(fields)).toEqual({
 			name: 'n',
@@ -152,14 +152,14 @@ describe('thread.update', () => {
 		});
 	});
 
-	it.each([{}, { updateFields: {} }])('devrait refuser une modification vide (%o)', async (p) => {
-		expect(await rejected('update', { threadId: 'fil', ...p })).toBe(
+	it.each([{}, { updateFields: {} }])('should reject an empty edit (%o)', async (p) => {
+		expect(await rejected('update', { threadId: 'thread', ...p })).toBe(
 			'Choose at least one field to update',
 		);
 	});
 
-	it.each([null, 'abc'])('devrait refuser des champs qui valent %o', async (updateFields) => {
-		expect(await rejected('update', { threadId: 'fil', updateFields })).toBe(
+	it.each([null, 'abc'])('should reject fields equal to %o', async (updateFields) => {
+		expect(await rejected('update', { threadId: 'thread', updateFields })).toBe(
 			'Update Fields must be an object',
 		);
 	});
@@ -173,9 +173,9 @@ describe('thread.update', () => {
 		['locked', null, 'Locked must be true or false'],
 		['autoArchive', '', 'Auto-Archive After must be 60, 1440, 4320 or 10080'],
 		['autoArchive', undefined, 'Auto-Archive After must be 60, 1440, 4320 or 10080'],
-	])('devrait refuser le champ %s valant %o', async (field, value, error) => {
+	])('should reject field %s set to %o', async (field, value, error) => {
 		const updateFields = { locked: true, [field]: value };
-		expect(await rejected('update', { threadId: 'fil', updateFields })).toBe(error);
+		expect(await rejected('update', { threadId: 'thread', updateFields })).toBe(error);
 	});
 });
 
@@ -187,21 +187,21 @@ describe('thread.listActive', () => {
 	const list = (params: Record<string, unknown>, found = threads) =>
 		run('listActive', { guildId: 'g', ...params }, { threads: found, members: [] });
 
-	it.each([{}, { parentChannelId: '' }])('devrait lister tous les fils (%o)', async (params) => {
+	it.each([{}, { parentChannelId: '' }])('should list all threads (%o)', async (params) => {
 		const { result, calls } = await list(params);
 		expect(calls[0]).toMatchObject({ method: 'GET', url: `${API}/guilds/g/threads/active` });
 		expect(result).toEqual(threads);
 	});
 
-	it('devrait filtrer sur le salon parent', async () => {
+	it('should filter on the parent channel', async () => {
 		expect((await list({ parentChannelId: 'b' })).result).toEqual([threads[1]]);
 	});
 
-	it('devrait ne rendre aucun item sans fil', async () => {
+	it('should return no item when there is no thread', async () => {
 		expect((await list({}, [])).result).toEqual([]);
 	});
 
-	it.each([undefined, null, 5])('devrait refuser un salon valant %o', async (parentChannelId) => {
+	it.each([undefined, null, 5])('should reject a channel equal to %o', async (parentChannelId) => {
 		expect(await rejected('listActive', { guildId: 'g', parentChannelId })).toBe(
 			'Channel must be text: leave it empty to list the threads of every channel',
 		);

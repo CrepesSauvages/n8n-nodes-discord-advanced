@@ -26,17 +26,17 @@ interface ExampleNode {
 	credentials?: unknown;
 }
 
-/** Rend les défauts de l'interface complétés par les paramètres de l'exemple. */
+/** Returns the UI defaults completed with the parameters of the example. */
 const withDefaults = (properties: INodeProperties[], params: ExampleNode['parameters']) => {
 	const values: Record<string, unknown> = {};
 	for (const property of properties) values[property.name] ??= property.default;
 	return { ...values, ...params } as Record<string, string>;
 };
 
-/** Obligatoires, mais propres à chaque installation : l'utilisateur les choisit après l'import. */
+/** Required, but specific to each installation: the user picks them after the import. */
 const USER_CHOICES = ['guildId'];
 
-/** Ce qui ne correspond pas au node : paramètre inconnu, masqué, manquant ou de mauvaise valeur. */
+/** What does not match the node: unknown, hidden, missing or wrongly valued parameter. */
 function mistakes({ parameters }: ExampleNode, description: INodeTypeDescription): string[] {
 	const values = withDefaults(description.properties, parameters);
 	const shown = description.properties.filter((property) =>
@@ -61,7 +61,7 @@ function mistakes({ parameters }: ExampleNode, description: INodeTypeDescription
 			return typeof value === 'boolean' ? [] : [`"${name}" must be a boolean`];
 		}
 		if (!['options', 'multiOptions'].includes(property.type)) return [];
-		// Les listes chargées depuis Discord n'ont pas de choix à comparer.
+		// Lists loaded from Discord have no choices to compare with.
 		if (!property.options || String(value).startsWith('=')) return [];
 		const choices = property.options.map((option) => (option as { value: unknown }).value);
 		return [value]
@@ -75,7 +75,7 @@ function mistakes({ parameters }: ExampleNode, description: INodeTypeDescription
 const files = readdirSync('examples').filter((file) => file.endsWith('.json'));
 
 describe('examples', () => {
-	it('devrait fournir au moins un exemple', () => {
+	it('should provide at least one example', () => {
 		expect(files).not.toHaveLength(0);
 	});
 
@@ -83,13 +83,13 @@ describe('examples', () => {
 		const text = readFileSync(`examples/${file}`, 'utf8');
 		const workflow = () => JSON.parse(text) as Workflow;
 
-		it('devrait ne contenir ni ID Discord ni credential, et rester inactif', () => {
+		it('should contain no Discord ID and no credential, and stay inactive', () => {
 			expect(text).not.toMatch(/\d{17}/);
 			expect(workflow().active).toBe(false);
 			expect(workflow().nodes.filter((node) => node.credentials)).toEqual([]);
 		});
 
-		it('devrait ne relier que des nodes existants', () => {
+		it('should only connect existing nodes', () => {
 			const { nodes, connections } = workflow();
 			const cited = Object.entries(connections).flatMap(([source, outputs]) => [
 				source,
@@ -101,7 +101,7 @@ describe('examples', () => {
 			expect(cited.filter((name) => !names.includes(name))).toEqual([]);
 		});
 
-		it('devrait ne régler que des paramètres existants des nodes du paquet', () => {
+		it('should only set existing parameters of the package nodes', () => {
 			const nodes = workflow().nodes.filter((node) => node.type !== STICKY_NOTE);
 			expect(nodes).not.toHaveLength(0);
 			for (const node of nodes) {
