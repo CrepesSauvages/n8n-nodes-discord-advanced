@@ -309,6 +309,22 @@ describe('GatewayConnection', () => {
 		expect(sockets.slice(1).map(({ url }) => url)).toEqual(Array(6).fill(RESUME_URL));
 	});
 
+	it("devrait s'identifier sans long délai si la reprise est refusée après une longue coupure", async () => {
+		(await openReady()).serverClose(1006);
+		getGatewayBot.mockRejectedValue(new DiscordApiError('Network down', 0));
+		for (const delay of [750, 1500, 3000, 6000, 12_000, 24_000, 48_000, 96_000]) {
+			await wait(delay);
+			sockets.at(-1)?.refuse();
+		}
+		getGatewayBot.mockResolvedValue(quota(1000));
+		const resumed = await nextSocket(192_000);
+		expect(resumed.sent).toEqual([RESUME]);
+		resumed.receive({ op: 9, d: false });
+		const fresh = await nextSocket(750);
+		expect(fresh.url).toBe(INITIAL_URL);
+		expect(fresh.sent).toEqual([identify()]);
+	});
+
 	it("devrait reprendre sans attendre l'API si elle seule est en panne", async () => {
 		(await openReady()).serverClose(1006);
 		getGatewayBot.mockRejectedValue(new DiscordApiError('Service down', 503));

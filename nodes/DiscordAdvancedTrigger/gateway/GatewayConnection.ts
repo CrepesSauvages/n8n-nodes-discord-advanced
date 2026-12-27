@@ -149,7 +149,7 @@ export class GatewayConnection {
 		const generation = this.generation;
 		try {
 			if (this.session) {
-				const counts = this.resumeAttempts === 0 || (await this.isApiUp());
+				const counts = this.resumeAttempts === 0 || (await this.isApiUp(generation));
 				if (generation !== this.generation) return;
 				if (counts) this.resumeAttempts++;
 				this.openSocket(this.session.url);
@@ -175,8 +175,7 @@ export class GatewayConnection {
 	}
 
 	/** Si l'API ne répond pas non plus, l'URL de reprise n'est pas en cause : la session est gardée. */
-	private async isApiUp(): Promise<boolean> {
-		const generation = this.generation;
+	private async isApiUp(generation: number): Promise<boolean> {
 		try {
 			await this.options.api().getGatewayBot();
 			return true;
@@ -237,6 +236,7 @@ export class GatewayConnection {
 				break;
 			case Op.INVALID_SESSION:
 				if (d !== true) this.session = undefined;
+				if (d !== true) this.failures = 0; // Discord répond : `identifySpacing` suffit.
 				this.recover('Discord reported an invalid session');
 				break;
 			case Op.HELLO:
