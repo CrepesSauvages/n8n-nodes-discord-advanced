@@ -32,6 +32,8 @@ Buttons and slash commands are planned for 0.2.0.
 
 The bot needs **View Channel** on every channel it listens to or acts on.
 
+**Intents.** The trigger requests Guilds, Guild Messages and Guild Message Reactions, which need no setup. It also requests Message Content, a privileged intent, only for **Message Created** with **Read Message Content** on. The action node uses no intent.
+
 | Function | Other permissions |
 | --- | --- |
 | Trigger | None. A private thread also needs the bot to be a member, or **Manage Threads** |
@@ -43,7 +45,7 @@ The bot needs **View Channel** on every channel it listens to or acts on.
 | Thread > Create, from a message | **Create Public Threads** |
 | Thread > Create, from the channel | **Create Public Threads** or **Create Private Threads**, according to **Thread Type** |
 | Thread > Create Forum Post | **Send Messages**; **Manage Threads** for tags reserved to moderators |
-| Thread > Update: Name, Archived, Auto-Archive After | **Send Messages in Threads**, and the bot created the thread or has **Manage Threads**. A locked thread needs **Manage Threads** |
+| Thread > Update: Name, Archived, Auto-Archive After | **Send Messages in Threads** and **Manage Threads**. Discord's thread guide exempts the creator of an unlocked thread from **Manage Threads** |
 | Thread > Update: Locked | **Manage Threads** |
 | Thread > List Active | None. Lists the threads the bot can access |
 
@@ -100,7 +102,7 @@ Choose the credential in both nodes, then the server and at least one text or an
 - Private threads are invisible to the bot unless it is a member or has **Manage Threads**.
 - Turning **Read Message Content** off avoids requiring the intent; it does not hide the text. Text still arrives when the message mentions the bot, or when another workflow of the same bot asks for content.
 - **Message Pattern** runs on text written by any member. A pattern with nested repetitions, such as `(a+)+$`, can freeze n8n. Keep patterns simple.
-- A manual test run while the workflow is published starts both on the same event: two replies, two tickets. Unpublish first.
+- A manual test run while the workflow is published starts both on the same event: two replies for example. Unpublish first.
 
 **Connection**
 
@@ -111,7 +113,7 @@ Choose the credential in both nodes, then the server and at least one text or an
 
 **Lists**
 
-- The server list shows the first 200 servers, and **From List** channel search covers the first 25. Beyond that, enter the ID.
+- The server list shows the first 200 servers, and **From List** channel search covers the first 25 servers. Beyond that, enter the ID.
 
 ## Security
 
