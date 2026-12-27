@@ -14,6 +14,8 @@ export const NORMAL_CLOSE = 1000;
 export const RESUMABLE_CLOSE = 4900;
 export const TOKEN_REJECTED = 4004;
 export const SESSION_ENDED = 4009;
+export const SHARDING_REQUIRED = 4011;
+export const DISALLOWED_INTENTS = 4014;
 /** Seq invalide et session expirée : la reprise serait refusée. */
 export const SESSION_LOST_CODES = [4007, SESSION_ENDED];
 
