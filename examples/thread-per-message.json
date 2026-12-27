@@ -1,0 +1,49 @@
+{
+	"name": "Discord: one thread per message",
+	"active": false,
+	"nodes": [
+		{
+			"parameters": {
+				"content": "## One thread per message\n\nIn the trigger, choose the **credential**, the **server** and at least one **text or announcement channel**. Without a chosen channel, messages posted in threads also start the workflow, and a thread cannot be opened inside a thread.\n\nChoose the same credential in the Discord Advanced node, then publish.",
+				"height": 260,
+				"width": 420
+			},
+			"id": "8a1f3c52-0d4b-4c5e-9a57-2f6b1e7d9c10",
+			"name": "Setup",
+			"type": "n8n-nodes-base.stickyNote",
+			"typeVersion": 1,
+			"position": [0, -300]
+		},
+		{
+			"parameters": {
+				"event": "messageCreated",
+				"includeThreads": false
+			},
+			"id": "c3b7d9e1-5a2f-4e88-b0c4-6d1a9f3e2b47",
+			"name": "Message Created",
+			"type": "n8n-nodes-discord-advanced.discordAdvancedTrigger",
+			"typeVersion": 1,
+			"position": [0, 0]
+		},
+		{
+			"parameters": {
+				"resource": "thread",
+				"operation": "create",
+				"channelId": { "__rl": true, "mode": "id", "value": "={{ $json.channel_id }}" },
+				"startFrom": "message",
+				"messageId": "={{ $json.id }}",
+				"name": "={{ ($json.content || '').trim().slice(0, 100) || 'New thread' }}"
+			},
+			"id": "f0d2a6b8-7e14-4a39-8c6d-1b5e9c4a2d73",
+			"name": "Open Thread",
+			"type": "n8n-nodes-discord-advanced.discordAdvanced",
+			"typeVersion": 1,
+			"position": [260, 0]
+		}
+	],
+	"connections": {
+		"Message Created": {
+			"main": [[{ "node": "Open Thread", "type": "main", "index": 0 }]]
+		}
+	}
+}
