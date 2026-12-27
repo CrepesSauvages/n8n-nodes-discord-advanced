@@ -1,0 +1,35 @@
+export const Op = {
+	DISPATCH: 0,
+	HEARTBEAT: 1,
+	IDENTIFY: 2,
+	RESUME: 6,
+	RECONNECT: 7,
+	INVALID_SESSION: 9,
+	HELLO: 10,
+	HEARTBEAT_ACK: 11,
+} as const;
+
+export const NORMAL_CLOSE = 1000;
+/** Ni 1000 ni 1001 : Discord garde alors la session ouverte pour la reprise. */
+export const RESUMABLE_CLOSE = 4900;
+export const TOKEN_REJECTED = 4004;
+export const SESSION_ENDED = 4009;
+/** Seq invalide et session expirée : la reprise serait refusée. */
+export const SESSION_LOST_CODES = [4007, SESSION_ENDED];
+
+export interface GatewayPayload {
+	op: number;
+	d: unknown;
+	s?: number | null;
+	t?: string | null;
+}
+
+export class FatalGatewayError extends Error {
+	constructor(
+		message: string,
+		readonly closeCode: number,
+	) {
+		super(message);
+		this.name = 'FatalGatewayError';
+	}
+}

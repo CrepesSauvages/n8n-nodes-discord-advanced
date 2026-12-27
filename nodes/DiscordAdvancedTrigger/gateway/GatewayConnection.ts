@@ -2,26 +2,20 @@ import type { IDataObject, Logger } from 'n8n-workflow';
 import { FATAL_CLOSE_CODES } from '../../shared/constants';
 import { DiscordApiError } from '../../shared/errors';
 import type { GatewayBotInfo, HubApi } from './hubApi';
+import {
+	FatalGatewayError,
+	NORMAL_CLOSE,
+	Op,
+	RESUMABLE_CLOSE,
+	SESSION_ENDED,
+	SESSION_LOST_CODES,
+	TOKEN_REJECTED,
+	type GatewayPayload,
+} from './protocol';
 
-const Op = {
-	DISPATCH: 0,
-	HEARTBEAT: 1,
-	IDENTIFY: 2,
-	RESUME: 6,
-	RECONNECT: 7,
-	INVALID_SESSION: 9,
-	HELLO: 10,
-	HEARTBEAT_ACK: 11,
-} as const;
+export { FatalGatewayError };
 
-const NORMAL_CLOSE = 1000;
-/** Ni 1000 ni 1001 : Discord garde alors la session ouverte pour la reprise. */
-const RESUMABLE_CLOSE = 4900;
-const TOKEN_REJECTED = 4004;
-/** Seq invalide et session expirée : la reprise serait refusée. */
-const SESSION_LOST_CODES = [4007, 4009];
-
-const READY_TIMEOUT_MS = 30_000;
+const HELLO_TIMEOUT_MS = 30_000;
 const IDENTIFY_SPACING_MS = 5_000;
 /** Plus long que l'écart maximal, sinon une boucle passerait pour une session qui tient. */
 const STABLE_SESSION_MS = 600_000;
@@ -30,23 +24,6 @@ const MAX_RESUME_ATTEMPTS = 3;
 /** Discord réinitialise le token quand le quota d'IDENTIFY est épuisé. */
 const QUOTA_RESERVE = 50;
 const CLIENT_NAME = 'n8n-nodes-discord-advanced';
-
-interface GatewayPayload {
-	op: number;
-	d: unknown;
-	s?: number | null;
-	t?: string | null;
-}
-
-export class FatalGatewayError extends Error {
-	constructor(
-		message: string,
-		readonly closeCode: number,
-	) {
-		super(message);
-		this.name = 'FatalGatewayError';
-	}
-}
 
 export interface ConnectionOptions {
 	token: string;
@@ -79,7 +56,7 @@ export class GatewayConnection {
 	/** Double à chaque IDENTIFY : `failures` repart de zéro à READY et n'arrête pas une boucle. */
 	private identifySpacing = IDENTIFY_SPACING_MS;
 	private reconnectTimer?: NodeJS.Timeout;
-	private readyTimer?: NodeJS.Timeout;
+	private helloTimer?: NodeJS.Timeout;
 	private heartbeatTimer?: NodeJS.Timeout;
 
 	constructor(private readonly options: ConnectionOptions) {
@@ -110,7 +87,7 @@ export class GatewayConnection {
 	private drop(code: number): void {
 		this.generation++;
 		clearTimeout(this.reconnectTimer);
-		clearTimeout(this.readyTimer);
+		clearTimeout(this.helloTimer);
 		clearTimeout(this.heartbeatTimer);
 		this.isReady = false;
 		this.socket?.close(code);
@@ -122,15 +99,15 @@ export class GatewayConnection {
 		this.drop(RESUMABLE_CLOSE);
 		this.lastError = reason;
 		if (FATAL_CLOSE_CODES.includes(code)) {
-			this.options.logger().error(`Discord connection stopped: ${reason}`);
 			this.options.onFatal(new FatalGatewayError(reason, code));
+			this.log('error', `Discord connection stopped: ${reason}`);
 			return;
 		}
-		if (SESSION_LOST_CODES.includes(code) || this.resumeAttempts >= MAX_RESUME_ATTEMPTS) {
-			this.session = undefined;
-		}
-		this.options.logger().warn(`Discord connection lost, reconnecting: ${reason}`);
+		const sessionLost = SESSION_LOST_CODES.includes(code);
+		if (sessionLost) this.failures = 0; // Discord répond : `identifySpacing` suffit.
+		if (sessionLost || this.resumeAttempts >= MAX_RESUME_ATTEMPTS) this.session = undefined;
 		this.schedule(this.nextBackoff());
+		this.log('warn', `Discord connection lost, reconnecting: ${reason}`);
 	}
 
 	private nextBackoff(): number {
@@ -190,18 +167,18 @@ export class GatewayConnection {
 		const resetAt = new Date(Date.now() + limit.reset_after).toISOString();
 		const reason = `Only ${limit.remaining} Discord connections left for this bot: waiting until ${resetAt} so that Discord does not reset its token`;
 		this.lastError = reason;
-		this.options.logger().warn(reason);
 		this.schedule(Math.max(limit.reset_after, this.nextBackoff()));
 		this.options.onBlocked(reason);
+		this.log('warn', reason);
 	}
 
 	private openSocket(url: string): void {
 		const generation = this.generation;
 		const socket = new WebSocket(`${url}/?v=10&encoding=json`);
 		this.socket = socket;
-		this.readyTimer = setTimeout(
+		this.helloTimer = setTimeout(
 			() => this.recover('Discord did not complete the connection within 30 seconds'),
-			READY_TIMEOUT_MS,
+			HELLO_TIMEOUT_MS,
 		);
 		socket.addEventListener('message', ({ data }) => {
 			if (generation === this.generation) this.read(String(data));
@@ -214,11 +191,22 @@ export class GatewayConnection {
 	}
 
 	private read(data: string): void {
+		let payload: GatewayPayload;
 		try {
-			this.receive(JSON.parse(data) as GatewayPayload);
+			// Décomposer ici range `null`, du JSON valide, parmi les payloads illisibles.
+			const { op, d, s, t } = JSON.parse(data) as GatewayPayload;
+			payload = { op, d, s, t };
 		} catch (error) {
 			// Le message d'une erreur JSON cite le payload : seul son type est loggé.
-			this.options.logger().warn(`Could not process a Discord payload (${error.name})`);
+			this.log('warn', `Could not process a Discord payload (${error.name})`);
+			return;
+		}
+		try {
+			this.receive(payload);
+		} catch (error) {
+			// L'erreur vient de notre code ; son message pourrait citer un contenu.
+			const name = payload.t ?? `op ${payload.op}`;
+			this.log('error', `Failed to handle ${name} (${error.name})`);
 		}
 	}
 
@@ -235,9 +223,7 @@ export class GatewayConnection {
 				this.recover('Discord asked to reconnect');
 				break;
 			case Op.INVALID_SESSION:
-				if (d !== true) this.session = undefined;
-				if (d !== true) this.failures = 0; // Discord répond : `identifySpacing` suffit.
-				this.recover('Discord reported an invalid session');
+				this.recover('Discord reported an invalid session', d === true ? undefined : SESSION_ENDED);
 				break;
 			case Op.HELLO:
 				this.greet((d as { heartbeat_interval: number }).heartbeat_interval);
@@ -249,6 +235,8 @@ export class GatewayConnection {
 	}
 
 	private greet(interval: number): void {
+		// Discord peut tarder à ouvrir la session : les battements suffisent à surveiller la suite.
+		clearTimeout(this.helloTimer);
 		this.acknowledged = true;
 		this.heartbeatTimer = setTimeout(() => this.beat(interval), interval * Math.random());
 		const { token } = this.options;
@@ -284,13 +272,21 @@ export class GatewayConnection {
 			this.options.onDispatch(event, data);
 			return;
 		}
-		clearTimeout(this.readyTimer);
 		this.isReady = true;
 		this.failures = 0;
 		this.resumeAttempts = 0;
 		this.lastError = undefined;
-		this.options.logger().info(`Discord connection ${event === 'READY' ? 'ready' : 'resumed'}`);
 		this.options.onReady(this.userId);
+		this.log('info', `Discord connection ${event === 'READY' ? 'ready' : 'resumed'}`);
+	}
+
+	/** Un logger qui lève ne doit ni interrompre l'appelant, ni atteindre le processus de n8n. */
+	private log(level: 'info' | 'warn' | 'error', message: string): void {
+		try {
+			this.options.logger()[level](message);
+		} catch {
+			this.lastError ??= `Could not log: ${message}`;
+		}
 	}
 
 	private send(op: number, d: unknown): void {
