@@ -1,0 +1,57 @@
+{
+	"name": "n8n-nodes-discord-advanced",
+	"version": "0.1.0",
+	"description": "Real-time Discord trigger and advanced Discord actions for n8n, using n8n's built-in Discord Bot credential",
+	"license": "MIT",
+	"homepage": "https://github.com/CrepesSauvages/n8n-nodes-discord-advanced",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"discord",
+		"discord-bot",
+		"trigger",
+		"slash-commands"
+	],
+	"author": {
+		"name": "CrepesSauvages"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/CrepesSauvages/n8n-nodes-discord-advanced.git"
+	},
+	"engines": {
+		"node": ">=22.12"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": false,
+		"credentials": [],
+		"nodes": []
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"dev": "n8n-node dev --n8n-image docker.n8n.io/n8nio/n8n:3.6.8",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"test": "vitest run",
+		"typecheck": "tsc -p tsconfig.test.json",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "1.7.4",
+		"@types/node": "^24",
+		"discord-api-types": "0.38.65",
+		"eslint": "9.32.0",
+		"n8n-workflow": "3.6.2",
+		"prettier": "3.6.2",
+		"typescript": "5.9.2",
+		"vitest": "4.1.12"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}
