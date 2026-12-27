@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-discord-advanced",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Real-time Discord trigger and advanced Discord actions for n8n, using n8n's built-in Discord Bot credential",
 	"license": "MIT",
 	"homepage": "https://github.com/CrepesSauvages/n8n-nodes-discord-advanced",
@@ -17,7 +17,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/CrepesSauvages/n8n-nodes-discord-advanced.git"
+		"url": "git+https://github.com/CrepesSauvages/n8n-nodes-discord-advanced.git"
 	},
 	"engines": {
 		"node": ">=22.12"

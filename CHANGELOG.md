@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 - 2026-12-27
+
+No change to the nodes. The package is now published through npm trusted publishing, without a stored token.
+
 ## 0.1.0 - 2026-12-27
 
 First version.
