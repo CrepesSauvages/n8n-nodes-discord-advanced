@@ -28,13 +28,26 @@ const api = fakeHubApi({
 });
 let realHub: Hub;
 let active: ReturnType<typeof fakeSubscriber>;
+let leave: () => void;
 
 /** Abonne un workflow qui lit le contenu et rend de quoi suivre son attente. */
-function addReader(target = realHub) {
-	const reader = fakeSubscriber('b', { api, needsContent: true });
+function addReader(target = realHub, key = 'b') {
+	const reader = fakeSubscriber(key, { api, needsContent: true });
 	const settled = vi.fn();
 	target.subscribe(reader).then(settled, settled);
 	return { reader, settled };
+}
+
+/** Retient la réponse de /gateway/bot, une fois : le reste du temps, le quota est bon. */
+function holdQuota() {
+	let settle: { resolve(info: unknown): void; reject(error: Error): void };
+	getGatewayBot.mockImplementationOnce(
+		async () => await new Promise((resolve, reject) => (settle = { resolve, reject })),
+	);
+	return {
+		low: () => settle.resolve(quota(50, TWENTY_HOURS)),
+		fail: () => settle.reject(new DiscordApiError('Service down', 503)),
+	};
 }
 
 function expectRefusal(settled: ReturnType<typeof vi.fn>, text: string) {
@@ -55,7 +68,7 @@ beforeEach(async () => {
 	await wait(0);
 	sockets[0].receive(HELLO);
 	sockets[0].receive(READY);
-	await started;
+	leave = await started;
 	await wait(0);
 });
 
@@ -153,5 +166,67 @@ describe("Hub : ajout du contenu à une session qui sert d'autres workflows", ()
 		await wait(0);
 		expect(again.settled).toHaveBeenCalledWith(expect.any(Function));
 		expect(sockets).toHaveLength(2);
+	});
+
+	it("devrait laisser la connexion réessayer si l'autre workflow attend encore la première", async () => {
+		const target = new Hub('T0KEN', onIdle);
+		const plain = target.subscribe(fakeSubscriber('a', { api }));
+		await wait(0);
+		getGatewayBot.mockRejectedValueOnce(new DiscordApiError('Service down', 503));
+		const { settled } = addReader(target);
+		await wait(1000);
+		expect(settled).not.toHaveBeenCalled();
+		sockets[2].receive(HELLO);
+		sockets[2].receive(READY);
+		await expect(plain).resolves.toBeTypeOf('function');
+		expect(sockets[2].sent).toEqual([identify(34305)]);
+		expect(settled).toHaveBeenCalledWith(expect.any(Function));
+	});
+
+	it("devrait laisser la connexion réessayer si le hub n'a plus d'abonné", async () => {
+		leave();
+		getGatewayBot.mockRejectedValueOnce(new DiscordApiError('Service down', 503));
+		const { settled } = addReader();
+		await wait(6000); // 5 s entre deux IDENTIFY, puis au plus 1 s avant le nouvel essai.
+		expect(settled).not.toHaveBeenCalled();
+		sockets[1].receive(HELLO);
+		sockets[1].receive(READY);
+		await wait(0);
+		expect(sockets[1].sent).toEqual([identify(34305)]);
+		expect(settled).toHaveBeenCalledWith(expect.any(Function));
+	});
+
+	it.each(['low', 'fail'] as const)(
+		"devrait accepter un lecteur si un autre a obtenu le contenu pendant l'attente du quota (%s)",
+		async (outcome) => {
+			const read = holdQuota();
+			const slow = addReader();
+			await wait(0);
+			const quick = addReader(realHub, 'c'); // Son quota est bon : le hub change de session.
+			await wait(0);
+			expect(sockets[0].closedWith).toBe(1000);
+			read[outcome]();
+			await wait(5000);
+			sockets[1].receive(HELLO);
+			sockets[1].receive(READY);
+			await wait(0);
+			expect(slow.settled).toHaveBeenCalledWith(expect.any(Function));
+			expect(quick.settled).toHaveBeenCalledWith(expect.any(Function));
+			expect(sockets[1].sent).toEqual([identify(34305)]);
+			expect(sockets).toHaveLength(2);
+		},
+	);
+
+	it("devrait accepter le lecteur si l'autre workflow part pendant l'attente du quota", async () => {
+		const read = holdQuota();
+		const { settled } = addReader();
+		await wait(0);
+		leave();
+		read.fail();
+		await wait(5000);
+		sockets[1].receive(HELLO);
+		sockets[1].receive(READY);
+		await wait(0);
+		expect(settled).toHaveBeenCalledWith(expect.any(Function));
 	});
 });

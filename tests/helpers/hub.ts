@@ -8,6 +8,9 @@ import {
 import { Hub, type Subscriber } from '../../nodes/DiscordAdvancedTrigger/gateway/Hub';
 import { ContentFlag } from '../../nodes/shared/constants';
 import { fakeHubApi } from './contexts';
+import { logger, wait } from './gateway';
+
+export { logger, wait };
 
 /** Comme la vraie : chaque ouverture ou fermeture met fin à l'état prêt, et `ready` précède `onReady`. */
 export class FakeConnection {
@@ -40,7 +43,6 @@ export class FakeConnection {
 	}
 }
 
-export const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 export const onIdle = vi.fn();
 export const connect = vi.fn((options: ConnectionOptions) => {
 	connection = new FakeConnection(options);
@@ -49,7 +51,6 @@ export const connect = vi.fn((options: ConnectionOptions) => {
 export let connection: FakeConnection;
 export let hub: Hub;
 
-export const wait = async (ms: number) => await vi.advanceTimersByTimeAsync(ms);
 export const contentApi = (flags: number = ContentFlag.GATEWAY_MESSAGE_CONTENT_LIMITED) =>
 	fakeHubApi({ getApplicationFlags: vi.fn(async () => flags) });
 

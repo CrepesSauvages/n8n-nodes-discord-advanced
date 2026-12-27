@@ -1,18 +1,19 @@
 import { OperationalError, UserError, type IDataObject, type Logger } from 'n8n-workflow';
-import { ContentFlag, Intent } from '../../shared/constants';
+import { Intent } from '../../shared/constants';
+import { checkContent } from './contentCheck';
 import { GatewayConnection, type ConnectionOptions } from './GatewayConnection';
 import { lowQuotaReason, safeReason, type HubApi } from './hubApi';
+import { protect } from './protect';
 import {
 	DISALLOWED_INTENTS,
 	SHARDING_REQUIRED,
 	TOKEN_REJECTED,
 	type FatalGatewayError,
 } from './protocol';
+import { SeenEvents } from './SeenEvents';
 
 const BASE_INTENTS = Intent.GUILDS | Intent.GUILD_MESSAGES | Intent.GUILD_MESSAGE_REACTIONS;
 const CONTENT_INTENTS = BASE_INTENTS | Intent.MESSAGE_CONTENT;
-const CONTENT_FLAGS =
-	ContentFlag.GATEWAY_MESSAGE_CONTENT | ContentFlag.GATEWAY_MESSAGE_CONTENT_LIMITED;
 
 const CONNECT_TIMEOUT_MS = 12_000;
 /** Une republication ne doit pas coûter un IDENTIFY. */
@@ -20,7 +21,6 @@ const IDLE_MS = 30_000;
 /** n8n relance 4 à 5 fois en 20 s une activation refusée, même après une `UserError`. */
 const FAILURE_MEMORY_MS = 30_000;
 const MANUAL_TEST_MS = 600_000;
-const MAX_SEEN_EVENTS = 1000;
 
 const CONTENT_REFUSED =
 	'The Message Content intent is not enabled for this bot. Enable it in the Discord Developer Portal (Bot > Privileged Gateway Intents), or turn off "Read Message Content". Then wait 30 seconds and publish the workflow again.';
@@ -58,7 +58,7 @@ interface Member {
 /** Partage une connexion Discord entre tous les abonnés d'un même bot. */
 export class Hub {
 	private readonly members = new Map<string, Member>();
-	private readonly seen = new Set<string>();
+	private readonly seen = new SeenEvents();
 	private connection?: GatewayConnection;
 	/** Intents demandés à la connexion ; 0 si elle est arrêtée. */
 	private intents = 0;
@@ -110,32 +110,31 @@ export class Hub {
 		return (this.intents & Intent.MESSAGE_CONTENT) !== 0;
 	}
 
+	/** Ajouter le contenu ferme la session, prête ou en reprise, des abonnés déjà servis. */
+	private get wouldCutOthers(): boolean {
+		return !this.asksContent && [...this.members.values()].some(({ pending }) => !pending);
+	}
+
 	private async prepare(member: Member): Promise<void> {
-		const { needsContent } = member.subscriber;
-		if (needsContent && !this.asksContent) await this.checkContent(member);
-		if (needsContent && !this.asksContent && this.intents !== 0) await this.checkQuota(member);
-		if (!member.pending) return;
+		const { needsContent, api, logger } = member.subscriber;
+		if (needsContent && !this.asksContent) {
+			const obstacle = await checkContent(api, logger);
+			if (!member.pending) return;
+			if (obstacle === 'token rejected') this.stop(FATAL_MESSAGES[TOKEN_REJECTED]);
+			else if (obstacle) this.evict(member, new UserError(CONTENT_REFUSED));
+			if (obstacle) return;
+		}
+		if (needsContent && this.wouldCutOthers) {
+			// Discord doit pouvoir ouvrir une autre session avant que celle-ci soit fermée.
+			const reason = await api.getGatewayBot().then(lowQuotaReason).catch(safeReason);
+			if (!member.pending) return;
+			if (reason && this.wouldCutOthers) {
+				this.evict(member, new OperationalError(reason));
+				return;
+			}
+		}
 		this.request(needsContent ? CONTENT_INTENTS : BASE_INTENTS);
 		if (this.connection?.ready) this.start(member);
-	}
-
-	private async checkContent(member: Member): Promise<void> {
-		try {
-			const flags = await member.subscriber.api.getApplicationFlags();
-			if (!member.pending || (flags & CONTENT_FLAGS) !== 0) return;
-			this.evict(member, new UserError(CONTENT_REFUSED));
-		} catch (error) {
-			// Pas d'instanceof : après une mise à jour du paquet, l'erreur vient d'un module rechargé.
-			// Une autre panne ne prouve rien : si l'intent manque, Discord fermera avec 4014.
-			if (member.pending && error.status === 401) this.stop(FATAL_MESSAGES[TOKEN_REJECTED]);
-		}
-	}
-
-	/** Changer d'intents ferme la session des autres : Discord doit d'abord pouvoir en ouvrir une. */
-	private async checkQuota(member: Member): Promise<void> {
-		const { api } = member.subscriber;
-		const reason = await api.getGatewayBot().then(lowQuotaReason).catch(safeReason);
-		if (reason && member.pending) this.evict(member, new OperationalError(reason));
 	}
 
 	/** Ne retire jamais un intent : cela coûterait une nouvelle session. */
@@ -217,23 +216,12 @@ export class Hub {
 		);
 		if (targets.length === 0) return;
 		const { subscriber } = targets[0];
-		void this.protect(subscriber, () => {
-			if (this.isDuplicate(event, subscriber.dedupeKey(data))) return;
+		void protect(subscriber, () => {
+			if (this.seen.isDuplicate(event, subscriber.dedupeKey(data))) return;
 			for (const member of targets) {
-				void this.protect(member.subscriber, async () => await this.deliver(member, data));
+				void protect(member.subscriber, async () => await this.deliver(member, data));
 			}
 		});
-	}
-
-	private isDuplicate(event: string, id: string | undefined): boolean {
-		if (id === undefined) return false;
-		// Un fil a le même identifiant que le message sous lequel il est ouvert.
-		const key = `${event}:${id}`;
-		if (this.seen.has(key)) return true;
-		this.seen.add(key);
-		const [oldest] = this.seen;
-		if (this.seen.size > MAX_SEEN_EVENTS) this.seen.delete(oldest);
-		return false;
 	}
 
 	private async deliver(member: Member, data: IDataObject): Promise<void> {
@@ -252,7 +240,7 @@ export class Hub {
 			pending.reject(error);
 			return;
 		}
-		const fail = () => void this.protect(subscriber, () => subscriber.fail(error));
+		const fail = () => void protect(subscriber, () => subscriber.fail(error));
 		if (live) fail();
 		else setImmediate(fail);
 	}
@@ -277,21 +265,5 @@ export class Hub {
 			this.intents = 0;
 			this.onIdle();
 		}, IDLE_MS);
-	}
-
-	/** Un abonné ou un logger en panne ne doit atteindre ni les autres, ni le processus de n8n. */
-	private async protect(subscriber: Subscriber, action: () => unknown): Promise<void> {
-		try {
-			await action();
-		} catch (error) {
-			try {
-				// Le message de l'erreur pourrait citer un contenu : seul son type est loggé.
-				subscriber.logger.error(
-					`Discord trigger ${subscriber.key} failed on ${subscriber.event} (${error.name})`,
-				);
-			} catch {
-				process.emitWarning(`Discord trigger ${subscriber.key} failed and could not log it`);
-			}
-		}
 	}
 }

@@ -161,12 +161,12 @@ describe('Hub et contenu des messages', () => {
 		const [plain, content] = [fakeSubscriber('a'), reader('b')];
 		await activate(plain);
 		await activate(content);
-		const waiting = failureOf(reader('c'));
 		connection.ready = false;
+		const waiting = failureOf(reader('c'));
 		connection.stop(4014);
 		expectError(content.fail.mock.calls[0][0], UserError, CONTENT_TEXT);
 		expect(content.fail).toHaveBeenCalledTimes(1);
-		await waiting;
+		expectError(await waiting, UserError, CONTENT_TEXT);
 		expect(connection.reidentify.mock.calls).toEqual([[34305], [1537]]);
 		expect(connect).toHaveBeenCalledTimes(1);
 
