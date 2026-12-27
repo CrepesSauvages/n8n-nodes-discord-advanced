@@ -47,6 +47,15 @@ describe('thread.create', () => {
 		expect(calls[0].body).toEqual({ name: 'n', type });
 	});
 
+	it.each(['Private', null, undefined, 12])(
+		'ne devrait pas ouvrir de fil avec le type « %s »',
+		async (threadType) => {
+			expect(await rejected('create', { name: 'n', startFrom: 'channel', threadType })).toBe(
+				'Thread Type must be public or private',
+			);
+		},
+	);
+
 	it.each(['', undefined])(
 		'ne devrait jamais ouvrir un fil seul avec un ID de message « %s »',
 		async (messageId) => {
@@ -146,6 +155,12 @@ describe('thread.update', () => {
 	it.each([{}, { updateFields: {} }])('devrait refuser une modification vide (%o)', async (p) => {
 		expect(await rejected('update', { threadId: 'fil', ...p })).toBe(
 			'Choose at least one field to update',
+		);
+	});
+
+	it.each([null, 'abc'])('devrait refuser des champs qui valent %o', async (updateFields) => {
+		expect(await rejected('update', { threadId: 'fil', updateFields })).toBe(
+			'Update Fields must be an object',
 		);
 	});
 

@@ -63,14 +63,17 @@ export function messageFields(
 }
 
 /** Texte venu d'une expression : jamais de « [object Object] » envoyé à Discord. */
-export function readText(this: IExecuteFunctions, i: number, name: string, label: string): string {
-	const value = this.getNodeParameter(name, i, '');
+export const toText = (value: unknown, label: string): string => {
 	if (value === undefined || value === null) return '';
 	if (typeof value === 'object') {
 		throw new UserError(`${label} must be text, not an object or a list`);
 	}
 	const text = String(value);
 	return text.trim() ? text : '';
+};
+
+export function readText(this: IExecuteFunctions, i: number, name: string, label: string): string {
+	return toText(this.getNodeParameter(name, i, ''), label);
 }
 
 function parseEmbeds(this: IExecuteFunctions, raw: unknown): IDataObject[] {

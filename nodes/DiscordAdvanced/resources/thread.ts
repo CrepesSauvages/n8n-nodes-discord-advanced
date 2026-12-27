@@ -8,7 +8,7 @@ import {
 import { idText, route } from '../../shared/http';
 import { discordApi } from '../../shared/nodeApi';
 import { channelField, readChannelId } from '../channel';
-import { messageFields, readMessageBody, readText } from '../messageBody';
+import { messageFields, readMessageBody, toText } from '../messageBody';
 import type { Resource } from './types';
 
 const showFor = (...operation: string[]) => ({
@@ -54,6 +54,8 @@ const properties: INodeProperties[] = [
 			{ name: 'Public', value: 'public' },
 		],
 		default: 'public',
+		description:
+			'Private threads only exist in text channels. In an announcement channel, start from a message instead.',
 		displayOptions: { show: { ...showFor('create').show, startFrom: ['channel'] } },
 	},
 	{
@@ -78,7 +80,7 @@ const properties: INodeProperties[] = [
 		displayName: 'Auto-Archive After',
 		name: 'autoArchive',
 		type: 'options',
-		options: [...durations, { name: 'Channel Default', value: '' }],
+		options: [...durations, { name: 'Discord Default', value: '' }],
 		default: '',
 		displayOptions: showFor('create', 'createForumPost'),
 	},
@@ -142,11 +144,8 @@ const properties: INodeProperties[] = [
 ];
 
 const readName = (value: unknown): string => {
-	if (typeof value === 'object' && value !== null) {
-		throw new UserError('Name must be text, not an object or a list');
-	}
-	const name = String(value ?? '');
-	if (!name.trim()) throw new UserError('Enter a thread name');
+	const name = toText(value, 'Name');
+	if (!name) throw new UserError('Enter a thread name');
 	return name;
 };
 
@@ -160,7 +159,7 @@ const readDuration = (value: unknown): number => {
 
 /** Le nom et la durée, communs aux deux créations. */
 function readNewThread(this: IExecuteFunctions, i: number): IDataObject {
-	const body: IDataObject = { name: readName(readText.call(this, i, 'name', 'Name')) };
+	const body: IDataObject = { name: readName(this.getNodeParameter('name', i, '')) };
 	const duration = this.getNodeParameter('autoArchive', i, '') ?? '';
 	if (duration !== '') body.auto_archive_duration = readDuration(duration);
 	return body;
@@ -201,8 +200,13 @@ export const thread: Resource = {
 			const channelPath = route`/channels/${readChannelId.call(this, i)}`;
 			let path: string;
 			if (this.getNodeParameter('startFrom', i, 'message') === 'channel') {
+				const threadType = this.getNodeParameter('threadType', i, 'public');
+				// Un repli sur « public » montrerait à tout le salon un fil voulu privé.
+				if (threadType !== 'public' && threadType !== 'private') {
+					throw new UserError('Thread Type must be public or private');
+				}
 				// Sans `type`, Discord ouvre un fil privé.
-				body.type = this.getNodeParameter('threadType', i, 'public') === 'private' ? 12 : 11;
+				body.type = threadType === 'private' ? 12 : 11;
 				path = `${channelPath}/threads`;
 			} else {
 				const messageId = this.getNodeParameter('messageId', i, '');
@@ -219,7 +223,12 @@ export const thread: Resource = {
 			return (await discordApi.call(this, { method: 'POST', path, body })) as IDataObject;
 		},
 		async update(this: IExecuteFunctions, i: number) {
-			const body = readUpdate(this.getNodeParameter('updateFields', i, {}) as IDataObject);
+			const fields = this.getNodeParameter('updateFields', i, {});
+			// `in` sur un texte lève une erreur qui recopie la valeur.
+			if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) {
+				throw new UserError('Update Fields must be an object');
+			}
+			const body = readUpdate(fields as IDataObject);
 			const path = route`/channels/${this.getNodeParameter('threadId', i, '')}`;
 			return (await discordApi.call(this, { method: 'PATCH', path, body })) as IDataObject;
 		},
