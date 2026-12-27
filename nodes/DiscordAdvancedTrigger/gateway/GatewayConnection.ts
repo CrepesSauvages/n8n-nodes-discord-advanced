@@ -1,7 +1,7 @@
 import type { IDataObject, Logger } from 'n8n-workflow';
 import { FATAL_CLOSE_CODES } from '../../shared/constants';
-import { DiscordApiError } from '../../shared/errors';
-import type { GatewayBotInfo, HubApi } from './hubApi';
+import { isDiscordApiError } from '../../shared/errors';
+import { lowQuotaReason, safeReason, type HubApi } from './hubApi';
 import {
 	FatalGatewayError,
 	NORMAL_CLOSE,
@@ -21,8 +21,6 @@ const IDENTIFY_SPACING_MS = 5_000;
 const STABLE_SESSION_MS = 600_000;
 const MAX_BACKOFF_MS = 300_000;
 const MAX_RESUME_ATTEMPTS = 3;
-/** Discord réinitialise le token quand le quota d'IDENTIFY est épuisé. */
-const QUOTA_RESERVE = 50;
 const CLIENT_NAME = 'n8n-nodes-discord-advanced';
 
 export interface ConnectionOptions {
@@ -132,22 +130,19 @@ export class GatewayConnection {
 				this.openSocket(this.session.url);
 				return;
 			}
-			const { url, session_start_limit: limit } = await this.options.api().getGatewayBot();
+			const info = await this.options.api().getGatewayBot();
 			if (generation !== this.generation) return;
-			if (limit.remaining <= QUOTA_RESERVE) {
-				this.waitForQuota(limit);
+			const reason = lowQuotaReason(info);
+			if (reason) {
+				this.waitForQuota(reason, info.session_start_limit.reset_after);
 				return;
 			}
 			this.seq = null;
-			this.openSocket(url);
+			this.openSocket(info.url);
 		} catch (error) {
 			if (generation !== this.generation) return;
-			// Le message d'une autre erreur pourrait contenir le token.
-			const known = error instanceof DiscordApiError ? error : undefined;
-			this.recover(
-				known?.message ?? 'Unexpected error while connecting to Discord',
-				known?.status === 401 ? TOKEN_REJECTED : undefined,
-			);
+			const rejected = isDiscordApiError(error) && error.status === 401;
+			this.recover(safeReason(error), rejected ? TOKEN_REJECTED : undefined);
 		}
 	}
 
@@ -157,17 +152,15 @@ export class GatewayConnection {
 			await this.options.api().getGatewayBot();
 			return true;
 		} catch (error) {
-			const rejected = error instanceof DiscordApiError && error.status === 401;
+			const rejected = isDiscordApiError(error) && error.status === 401;
 			if (rejected && generation === this.generation) this.recover(error.message, TOKEN_REJECTED);
 			return false;
 		}
 	}
 
-	private waitForQuota(limit: GatewayBotInfo['session_start_limit']): void {
-		const resetAt = new Date(Date.now() + limit.reset_after).toISOString();
-		const reason = `Only ${limit.remaining} Discord connections left for this bot: waiting until ${resetAt} so that Discord does not reset its token`;
+	private waitForQuota(reason: string, resetAfter: number): void {
 		this.lastError = reason;
-		this.schedule(Math.max(limit.reset_after, this.nextBackoff()));
+		this.schedule(Math.max(resetAfter, this.nextBackoff()));
 		this.options.onBlocked(reason);
 		this.log('warn', reason);
 	}

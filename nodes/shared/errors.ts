@@ -12,6 +12,11 @@ export class DiscordApiError extends Error {
 	}
 }
 
+/** Par le nom : après une mise à jour du paquet, l'erreur peut venir d'un module rechargé. */
+export function isDiscordApiError(error: unknown): error is DiscordApiError {
+	return error instanceof Error && error.name === 'DiscordApiError';
+}
+
 const TRANSLATIONS: Record<number, string> = {
 	10008: 'Message not found',
 	10062: 'Discord no longer knows this interaction: it was not acknowledged within 3 seconds',

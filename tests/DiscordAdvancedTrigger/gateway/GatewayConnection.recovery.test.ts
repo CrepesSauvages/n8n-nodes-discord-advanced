@@ -270,4 +270,29 @@ describe('GatewayConnection : reprise et identification', () => {
 		expect(ws.sent).toEqual([identify()]);
 		expect(events.onBlocked).not.toHaveBeenCalled();
 	});
+
+	// n8n vide le cache du paquet mis à jour : une connexion qui survit reçoit des erreurs d'une autre classe.
+	it('devrait reconnaître les erreurs du module rechargé par une mise à jour', async () => {
+		vi.resetModules();
+		const { DiscordApiError: Reloaded } = await import('../../../nodes/shared/errors');
+		expect(new Reloaded('', 0)).not.toBeInstanceOf(DiscordApiError);
+		getGatewayBot.mockRejectedValue(new Reloaded('Service down', 503));
+		await open();
+		expect(connection.lastError).toBe('Service down');
+		getGatewayBot.mockRejectedValue(new Reloaded('401: Unauthorized', 401));
+		await wait(TEN_MINUTES);
+		expect(events.onFatal.mock.calls).toEqual([[expect.objectContaining({ closeCode: 4004 })]]);
+	});
+
+	it('devrait les reconnaître aussi entre deux reprises', async () => {
+		vi.resetModules();
+		const { DiscordApiError: Reloaded } = await import('../../../nodes/shared/errors');
+		(await openReady()).serverClose(1006);
+		getGatewayBot.mockRejectedValue(new Reloaded('401: Unauthorized', 401));
+		await wait(750);
+		sockets.at(-1)?.refuse();
+		await wait(TEN_MINUTES);
+		expect(events.onFatal.mock.calls).toEqual([[expect.objectContaining({ closeCode: 4004 })]]);
+		expect(sockets).toHaveLength(2);
+	});
 });

@@ -1,7 +1,7 @@
 import { OperationalError, UserError, type IDataObject, type Logger } from 'n8n-workflow';
 import { ContentFlag, Intent } from '../../shared/constants';
 import { GatewayConnection, type ConnectionOptions } from './GatewayConnection';
-import type { HubApi } from './hubApi';
+import { lowQuotaReason, safeReason, type HubApi } from './hubApi';
 import {
 	DISALLOWED_INTENTS,
 	SHARDING_REQUIRED,
@@ -113,6 +113,7 @@ export class Hub {
 	private async prepare(member: Member): Promise<void> {
 		const { needsContent } = member.subscriber;
 		if (needsContent && !this.asksContent) await this.checkContent(member);
+		if (needsContent && !this.asksContent && this.intents !== 0) await this.checkQuota(member);
 		if (!member.pending) return;
 		this.request(needsContent ? CONTENT_INTENTS : BASE_INTENTS);
 		if (this.connection?.ready) this.start(member);
@@ -128,6 +129,13 @@ export class Hub {
 			// Une autre panne ne prouve rien : si l'intent manque, Discord fermera avec 4014.
 			if (member.pending && error.status === 401) this.stop(FATAL_MESSAGES[TOKEN_REJECTED]);
 		}
+	}
+
+	/** Changer d'intents ferme la session des autres : Discord doit d'abord pouvoir en ouvrir une. */
+	private async checkQuota(member: Member): Promise<void> {
+		const { api } = member.subscriber;
+		const reason = await api.getGatewayBot().then(lowQuotaReason).catch(safeReason);
+		if (reason && member.pending) this.evict(member, new OperationalError(reason));
 	}
 
 	/** Ne retire jamais un intent : cela coûterait une nouvelle session. */
