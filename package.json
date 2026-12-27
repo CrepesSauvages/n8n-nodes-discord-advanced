@@ -31,7 +31,8 @@
 		"strict": false,
 		"credentials": [],
 		"nodes": [
-			"dist/nodes/DiscordAdvancedTrigger/DiscordAdvancedTrigger.node.js"
+			"dist/nodes/DiscordAdvancedTrigger/DiscordAdvancedTrigger.node.js",
+			"dist/nodes/DiscordAdvanced/DiscordAdvanced.node.js"
 		]
 	},
 	"scripts": {

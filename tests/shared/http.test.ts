@@ -109,6 +109,22 @@ describe('sendDiscordRequest', () => {
 		expect(error).toMatchObject({ status: 502, code: undefined });
 	});
 
+	it('devrait dire quoi corriger quand le token est refusé, sans afficher le code 0', async () => {
+		const error = await failure(401, { code: 0, message: '401: Unauthorized' });
+		expect(error.message).toBe('Discord rejected the bot token. Check the credential');
+		expect(error).toMatchObject({ status: 401, code: 0 });
+	});
+
+	it('devrait garder la traduction d’un code Discord connu sur un 401', async () => {
+		const error = await failure(401, { code: 50027, message: 'Invalid Webhook Token' });
+		expect(error.message).toContain('This interaction has expired');
+	});
+
+	it('devrait garder le code Discord d’un 429', async () => {
+		const error = await failure(429, { code: 20028, retry_after: 90 });
+		expect(error).toMatchObject({ status: 429, code: 20028 });
+	});
+
 	it('devrait détailler un formulaire invalide', async () => {
 		const detail = { _errors: [{ message: 'Must be between 1 and 100 in length.' }] };
 		const error = await failure(400, {
@@ -161,8 +177,25 @@ describe('route', () => {
 		expect(route`/a/${'x/y'}/b/${'👷'}/@me`).toBe('/a/x%2Fy/b/%F0%9F%91%B7/@me');
 	});
 
-	it.each(['', '.', '..'])('devrait refuser la valeur « %s », qui changerait la route', (value) => {
+	it.each([
+		['vide', ''],
+		['faite d’espaces', '  '],
+		['« . »', '.'],
+		['« .. »', '..'],
+		['liste vide', []],
+		['liste « .. »', ['..']],
+		['undefined', undefined],
+		['null', null],
+		['objet', {}],
+	])('devrait refuser une valeur qui n’est pas un ID exploitable : %s', (_titre, value) => {
 		expect(() => route`/channels/1/messages/${value}`).toThrow(DiscordApiError);
+	});
+
+	it('devrait accepter un nombre sûr et refuser un nombre arrondi', () => {
+		expect(route`/channels/${42}`).toBe('/channels/42');
+		expect(() => route`/channels/${Number('1234567890123456789')}`).toThrow(
+			'Invalid ID: pass it as text, not as a number',
+		);
 	});
 });
 

@@ -1,4 +1,8 @@
-import type { ILoadOptionsFunctions, INodePropertyOptions } from 'n8n-workflow';
+import type {
+	ILoadOptionsFunctions,
+	INodeListSearchResult,
+	INodePropertyOptions,
+} from 'n8n-workflow';
 import { route } from './http';
 import { discordApi } from './nodeApi';
 
@@ -31,3 +35,30 @@ export async function getChannels(this: ILoadOptionsFunctions): Promise<INodePro
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map(({ id, name }) => ({ name: `#${name}`, value: id }));
 }
+
+/** Recherche, dans tous les serveurs, les salons des types demandés. */
+const channelSearch = (types: readonly number[]) =>
+	async function (this: ILoadOptionsFunctions, filter = ''): Promise<INodeListSearchResult> {
+		// shortcut: 25 serveurs dans la liste, au-delà saisir l'ID ; à paginer si un bot en a plus
+		const guilds = (await getGuilds.call(this)).slice(0, 25);
+		const perGuild = await Promise.all(
+			guilds.map(async (guild) => {
+				const channels = (await discordApi.call(this, {
+					method: 'GET',
+					path: route`/guilds/${guild.value}/channels`,
+				})) as Array<Named & { type: number }>;
+				return channels
+					.filter(({ type }) => types.includes(type))
+					.map(({ id, name }) => ({ name: `#${name} (${guild.name})`, value: id }));
+			}),
+		);
+		const needle = filter.toLowerCase();
+		const results = perGuild
+			.flat()
+			.filter(({ name }) => name.toLowerCase().includes(needle))
+			.sort((a, b) => a.name.localeCompare(b.name));
+		return { results };
+	};
+
+/** Les salons où un message peut être envoyé directement. */
+export const searchChannels = channelSearch([0, 2, 5, 13]);

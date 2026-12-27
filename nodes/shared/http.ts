@@ -21,15 +21,26 @@ const TIMEOUT_MS = 30_000;
 const MAX_WAIT_S = 60;
 const MAX_RATE_LIMITED = 3;
 
+/** Vérifie un ID, qui peut venir d'une expression et avoir n'importe quel type. */
+export function idText(value: unknown): string {
+	// Au-delà de 2^53, le nombre est arrondi : il désignerait autre chose.
+	if (typeof value === 'number' && !Number.isSafeInteger(value)) {
+		throw new DiscordApiError('Invalid ID: pass it as text, not as a number', 0);
+	}
+	const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+	// Ces valeurs survivent à l'encodage et changent la route (DELETE d'un salon au lieu d'un message).
+	if (text === '' || text === '.' || text === '..') {
+		throw new DiscordApiError('Invalid ID: it cannot be empty, "." or ".."', 0);
+	}
+	return text;
+}
+
 /** Construit un chemin en encodant chaque valeur. */
-export function route(parts: TemplateStringsArray, ...values: string[]): string {
-	return values.reduce((path, value, index) => {
-		// Ces valeurs survivent à l'encodage et changent la route (DELETE d'un salon au lieu d'un message).
-		if (value === '' || value === '.' || value === '..') {
-			throw new DiscordApiError('Invalid ID: it cannot be empty, "." or ".."', 0);
-		}
-		return path + encodeURIComponent(value) + parts[index + 1];
-	}, parts[0]);
+export function route(parts: TemplateStringsArray, ...values: unknown[]): string {
+	return values.reduce<string>(
+		(path, value, index) => path + encodeURIComponent(idText(value)) + parts[index + 1],
+		parts[0],
+	);
 }
 
 /** Seul le code système est repris : le reste de l'erreur brute contient le token. */
@@ -97,6 +108,7 @@ export async function sendDiscordRequest<T>(
 			throw new DiscordApiError(
 				`Discord rate limit: retry after ${Math.ceil(seconds)} seconds`,
 				status,
+				typeof body.code === 'number' ? body.code : undefined,
 			);
 		}
 		await sleep(seconds * 1000);

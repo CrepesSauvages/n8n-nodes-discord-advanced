@@ -40,10 +40,12 @@ function formErrors(node: unknown, path: string[] = []): string[] {
 export function errorFromResponse(status: number, body: IDataObject): DiscordApiError {
 	const code = typeof body.code === 'number' ? body.code : undefined;
 	const text =
-		(code !== undefined && TRANSLATIONS[code]) ||
+		(code && TRANSLATIONS[code]) ||
+		(status === 401 && 'Discord rejected the bot token. Check the credential') ||
 		(typeof body.message === 'string' && body.message) ||
 		`Discord request failed with HTTP status ${status}`;
 	const details = formErrors(body.errors).join('; ');
-	const suffix = code === undefined ? '' : ` (Discord code ${code})`;
+	// Le code 0 est l'erreur générique de Discord : il n'apprend rien.
+	const suffix = code ? ` (Discord code ${code})` : '';
 	return new DiscordApiError(`${text}${details && ` - ${details}`}${suffix}`, status, code);
 }

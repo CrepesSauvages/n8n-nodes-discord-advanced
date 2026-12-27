@@ -1,5 +1,6 @@
 import type {
 	IDataObject,
+	IExecuteFunctions,
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
 	IN8nHttpFullResponse,
@@ -116,11 +117,52 @@ export function fakeTrigger(options: FakeTrigger = {}) {
 }
 
 export function fakeLoadOptions(guildId: unknown, body: unknown) {
-	const request = vi.fn(async () => ok(body));
+	const request = vi.fn<
+		(credential: string, options: IHttpRequestOptions) => Promise<IN8nHttpFullResponse>
+	>(async () => ok(body));
 	const context = {
 		getCurrentNodeParameter: () => guildId,
 		getCredentials: async () => ({ botToken: 'T0KEN' }),
 		helpers: { httpRequestWithAuthentication: request },
 	} as unknown as ILoadOptionsFunctions;
 	return { context, request };
+}
+
+export const channel = (value: unknown) => ({ __rl: true, mode: 'id', value });
+
+interface FakeExecute {
+	/** Les paramètres de chaque item. */
+	items: Array<Record<string, unknown>>;
+	responses?: FakeResponse[];
+	continueOnFail?: boolean;
+}
+
+export function fakeExecute({ items, responses = [], continueOnFail = false }: FakeExecute) {
+	const send = fakeSend(...responses);
+	const context = {
+		/** Comme n8n : lève sans valeur ni repli, ne déplie un resourceLocator qu'avec `extractValue`. */
+		getNodeParameter: (
+			name: string,
+			i: number,
+			fallback?: unknown,
+			options?: { extractValue?: boolean },
+		) => {
+			const params = items[i];
+			if (!(name in params)) {
+				if (fallback === undefined) throw new Error(`Could not get parameter "${name}"`);
+				return fallback;
+			}
+			const value = params[name] as { __rl?: boolean; value?: unknown } | null | undefined;
+			return value?.__rl && options?.extractValue ? value.value : value;
+		},
+		getInputData: () => items.map(() => ({ json: {} })),
+		getCredentials: async () => ({ botToken: 'T0KEN' }),
+		getNode: () => ({ id: 'node1', name: 'Discord Advanced' }),
+		continueOnFail: () => continueOnFail,
+		helpers: {
+			httpRequestWithAuthentication: async (_credential: string, options: IHttpRequestOptions) =>
+				await send(options),
+		},
+	} as unknown as IExecuteFunctions;
+	return { context, calls: send.calls };
 }
