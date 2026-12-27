@@ -30,7 +30,9 @@
 		"n8nNodesApiVersion": 1,
 		"strict": false,
 		"credentials": [],
-		"nodes": []
+		"nodes": [
+			"dist/nodes/DiscordAdvancedTrigger/DiscordAdvancedTrigger.node.js"
+		]
 	},
 	"scripts": {
 		"build": "n8n-node build",
