@@ -25,9 +25,13 @@ function matchesEmoji(filter: string, emoji: unknown): boolean {
 	const wanted = withoutSelector(parseEmoji(filter));
 	if (wanted === '') return true;
 	const { id, name } = (emoji ?? {}) as { id?: string | null; name?: string | null };
+	const sameName = (text: string) => Boolean(name) && text === withoutSelector(name as string);
 	// Dans `nom:id`, seul l'ID compte : un emoji de serveur peut être renommé.
-	const [nameOrId, wantedId = nameOrId] = wanted.split(':');
-	return wantedId === id || wantedId === withoutSelector(name ?? '');
+	const [, wantedId] = /^\w+:(\d+)$/.exec(wanted) ?? [];
+	if (wantedId) return wantedId === id;
+	const [, wantedName] = /^:(\w+):$/.exec(wanted) ?? [];
+	if (wantedName) return sameName(wantedName);
+	return wanted === id || sameName(wanted);
 }
 
 /** Les réactions du bot relanceraient les workflows qui en ajoutent ou en retirent. */
@@ -58,7 +62,7 @@ export const EVENTS: Record<EventName, EventDefinition> = {
 	},
 	reactionRemoved: {
 		name: 'Reaction Removed',
-		description: 'When someone removes their reaction from a message',
+		description: 'When a reaction is removed from a message',
 		dispatch: 'MESSAGE_REACTION_REMOVE',
 		dedupeKey: () => undefined,
 		// Discord ne dit pas si l'auteur est un bot : `ignoreBots` ne peut pas s'appliquer.
@@ -68,10 +72,13 @@ export const EVENTS: Record<EventName, EventDefinition> = {
 		name: 'Thread Created',
 		description: 'When a new thread or forum post is created',
 		dispatch: 'THREAD_CREATE',
-		dedupeKey: ({ id }) => id as string | undefined,
+		// Même `id` quand le bot rejoint le fil : retenu, il ferait écarter la création.
+		dedupeKey: (data) => (data.newly_created === true ? (data.id as string) : undefined),
 		// Sans `newly_created`, le bot vient seulement de rejoindre un fil existant.
-		accepts: (data, { channelIds }) =>
+		// Un fil du bot relancerait sans fin un workflow qui en ouvre un.
+		accepts: (data, { channelIds }, botUserId) =>
 			data.newly_created === true &&
+			data.owner_id !== botUserId &&
 			(channelIds.length === 0 || channelIds.includes(data.parent_id as string)),
 	},
 };

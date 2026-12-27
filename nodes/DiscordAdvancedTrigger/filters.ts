@@ -9,14 +9,16 @@ async function findParent(
 	parents: ParentChannels,
 	api: HubApi,
 	logger: Logger,
+	isDirect: boolean,
 ): Promise<string | undefined> {
 	const { channel_id: channelId, channel_type: channelType } = data;
 	if (channelType !== undefined && !THREAD_TYPES.includes(channelType)) return undefined;
 	try {
 		return await parents.parentOf(channelId as string, api);
 	} catch (error) {
+		const outcome = isDirect ? 'sent without parent_channel_id' : 'dropped';
 		logger.warn(
-			`Could not find the parent of Discord channel ${String(channelId)}: ${safeReason(error)}`,
+			`Discord event ${outcome}: could not find the parent of channel ${String(channelId)}: ${safeReason(error)}`,
 		);
 		return undefined;
 	}
@@ -41,8 +43,8 @@ export async function matchEvent(
 	if (settings.event !== 'threadCreated') {
 		const isDirect = channelIds.length === 0 || channelIds.includes(data.channel_id as string);
 		if (!isDirect && !includeThreads) return undefined;
-		parentId = await findParent(data, parents, api, logger);
-		if (!isDirect && !channelIds.includes(parentId ?? '')) return undefined;
+		parentId = await findParent(data, parents, api, logger, isDirect);
+		if (!isDirect && !(parentId && channelIds.includes(parentId))) return undefined;
 	}
 
 	// Plusieurs workflows reçoivent le même objet : chacun a sa copie.

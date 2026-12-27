@@ -59,6 +59,21 @@ describe('matchEvent : serveur, salon et fil', () => {
 		).resolves.toBeUndefined();
 	});
 
+	it.each([
+		['un message d’un salon ordinaire', 'messageCreated', message],
+		['une réaction', 'reactionAdded', reaction],
+		['un message d’un fil dont la recherche échoue', 'messageCreated', inThread],
+	] as const)(
+		'ne devrait pas prendre un ID vide pour « sans parent » : %s',
+		async (_, event, data) => {
+			getChannel.mockImplementation(async (id) => {
+				if (id === 'fil') throw new DiscordApiError('Missing Access', 403);
+				return { id, type: 0, parent_id: 'cat' };
+			});
+			await expect(match(data, { event, channelIds: ['222', ''] })).resolves.toBeUndefined();
+		},
+	);
+
 	it('devrait accepter un message et une réaction dans un fil du salon choisi', async () => {
 		const added = { ...reaction, channel_id: 'fil' };
 		const settings = { channelIds: ['c'] };
@@ -163,9 +178,46 @@ describe('matchEvent : recherche du salon parent', () => {
 		getChannel.mockRejectedValueOnce(new DiscordApiError('Missing Access', 403));
 		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeUndefined();
 		expect(logger.warn.mock.calls).toEqual([
-			['Could not find the parent of Discord channel fil: Missing Access'],
+			['Discord event dropped: could not find the parent of channel fil: Missing Access'],
 		]);
+		expect(getChannel).toHaveBeenCalledTimes(1);
 		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeDefined();
+	});
+
+	it('devrait réessayer une fois, 1 s après une panne passagère', async ({ onTestFinished }) => {
+		vi.useFakeTimers();
+		onTestFinished(() => void vi.useRealTimers());
+		getChannel.mockRejectedValueOnce(new DiscordApiError('Bad Gateway', 502));
+		const pending = match(inThread, { channelIds: ['c'] });
+		await vi.advanceTimersByTimeAsync(999);
+		expect(getChannel).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		await expect(pending).resolves.toMatchObject({ parent_channel_id: 'c' });
+		expect(getChannel).toHaveBeenCalledTimes(2);
+		expect(logger.warn).not.toHaveBeenCalled();
+	});
+
+	it('devrait abandonner après deux échecs réseau, sans les garder', async ({ onTestFinished }) => {
+		vi.useFakeTimers();
+		onTestFinished(() => void vi.useRealTimers());
+		const reset = new DiscordApiError('Discord request failed (ECONNRESET)', 0);
+		getChannel.mockRejectedValueOnce(reset).mockRejectedValueOnce(reset);
+		const pending = match(inThread, { channelIds: ['c'] });
+		await vi.advanceTimersByTimeAsync(1000);
+		await expect(pending).resolves.toBeUndefined();
+		expect(getChannel).toHaveBeenCalledTimes(2);
+		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeDefined();
+		expect(getChannel).toHaveBeenCalledTimes(3);
+	});
+
+	it.each([
+		['un 404', new DiscordApiError('Unknown Channel', 404)],
+		['un 429', new DiscordApiError('Discord rate limit', 429)],
+		['une autre erreur', new Error('panne')],
+	])('ne devrait pas réessayer après %s', async (_, error) => {
+		getChannel.mockRejectedValue(error);
+		await expect(match(inThread, { channelIds: ['c'] })).resolves.toBeUndefined();
+		expect(getChannel).toHaveBeenCalledTimes(1);
 	});
 
 	it.each<[string, Overrides]>([
@@ -174,7 +226,11 @@ describe('matchEvent : recherche du salon parent', () => {
 	])('devrait accepter un message %s même si le parent est introuvable', async (_, settings) => {
 		getChannel.mockRejectedValue(new Error('Authorization: Bot T0KEN'));
 		await expect(match(inThread, settings)).resolves.toStrictEqual(inThread);
-		expect(logger.warn).toHaveBeenCalledTimes(1);
+		expect(logger.warn.mock.calls).toEqual([
+			[
+				'Discord event sent without parent_channel_id: could not find the parent of channel fil: Unexpected error while connecting to Discord',
+			],
+		]);
 		const logged = inspect(logger.warn.mock.calls);
 		expect(logged).not.toContain('T0KEN');
 		expect(logged).not.toContain(message.content);

@@ -18,10 +18,21 @@ describe('EVENTS', () => {
 		['messageCreated', 'MESSAGE_CREATE', '1'],
 		['reactionAdded', 'MESSAGE_REACTION_ADD', undefined],
 		['reactionRemoved', 'MESSAGE_REACTION_REMOVE', undefined],
-		['threadCreated', 'THREAD_CREATE', '1'],
+		['threadCreated', 'THREAD_CREATE', undefined],
 	] as const)('devrait relier %s à %s et à sa clé de dédoublonnage', (event, dispatch, key) => {
 		expect(EVENTS[event].dispatch).toBe(dispatch);
 		expect(EVENTS[event].dedupeKey({ id: '1' })).toBe(key);
+	});
+});
+
+describe('clé d’un fil et libellés', () => {
+	it('ne devrait dédoublonner qu’un fil nouveau, pour ne pas perdre sa création', () => {
+		expect(EVENTS.threadCreated.dedupeKey({ ...thread, newly_created: true })).toBe('t');
+		expect(EVENTS.threadCreated.dedupeKey({ ...thread, newly_created: undefined })).toBeUndefined();
+	});
+
+	it('ne devrait pas attribuer une réaction retirée à son auteur', () => {
+		expect(EVENTS.reactionRemoved.description).toBe('When a reaction is removed from a message');
 	});
 });
 
@@ -111,6 +122,16 @@ describe('réactions', () => {
 		['ok', undefined, false],
 		['', custom, true],
 		['', undefined, true],
+		['ok:', deleted, false],
+		['ok:', { id: null, name: null }, false],
+		[':', deleted, false],
+		[':', undefined, false],
+		['a:ok:8', { id: '9', name: 'ok' }, false],
+		['x:9', { id: '7', name: '9' }, false],
+		['ok:123', { id: '7', name: 'ok' }, false],
+		[':ok:', custom, true],
+		[':123:', custom, false],
+		['<a:ok:123>', { id: '7', name: 'ok' }, false],
 	])('devrait comparer le filtre « %s » à %j : %s', (emoji, received, expected) => {
 		for (const event of ['reactionAdded', 'reactionRemoved'] as const) {
 			expect(accepts(event, { ...reaction, emoji: received }, { emoji })).toBe(expected);
@@ -125,6 +146,14 @@ describe('threadCreated', () => {
 		[undefined, false],
 	])('devrait n’accepter qu’un fil nouveau : newly_created %s → %s', (newly_created, expected) => {
 		expect(accepts('threadCreated', { ...thread, newly_created })).toBe(expected);
+	});
+
+	it('devrait toujours ignorer un fil ouvert par le bot lui-même', () => {
+		const own = { ...thread, owner_id: 'bot' };
+		expect(accepts('threadCreated', own)).toBe(false);
+		expect(accepts('threadCreated', own, { ignoreBots: false })).toBe(false);
+		expect(accepts('threadCreated', { ...thread, owner_id: 'u' })).toBe(true);
+		expect(accepts('threadCreated', without(thread, 'owner_id'))).toBe(true);
 	});
 
 	it('devrait comparer le filtre de salon à parent_id', () => {
@@ -149,6 +178,11 @@ describe('parsePattern', () => {
 		['/a/I', /\/a\/I/],
 		['/a', /\/a/],
 		['//', /\/\//],
+		['/^!idée/i ', /^!idée/i],
+		[' /^!idée/i', /^!idée/i],
+		['\n/^!idée/i\r\n', /^!idée/i],
+		['!idée ', /!idée /],
+		[' /a/b ', / \/a\/b /],
 	])('devrait lire « %s »', (input, expected) => {
 		expect(parsePattern(input)).toEqual(expected);
 	});

@@ -24,10 +24,10 @@ function compile(source: string, flags: string): RegExp | undefined {
 	}
 }
 
-/** Accepte `motif` et `/motif/options`. */
+/** Accepte `motif` et `/motif/options`, cette seconde forme avec ou sans espaces autour. */
 export function parsePattern(input: string): RegExp | undefined {
 	if (input === '') return undefined;
-	const [, source = input, flags = ''] = /^\/(.+)\/([dgimsuvy]*)$/s.exec(input) ?? [];
+	const [, source = input, flags = ''] = /^\/(.+)\/([dgimsuvy]*)$/s.exec(input.trim()) ?? [];
 	// `g` et `y` retiendraient une position d'un message à l'autre.
 	const pattern = compile(source, flags.replace(/[gy]/g, ''));
 	if (!pattern) throw new UserError('Invalid message pattern');
