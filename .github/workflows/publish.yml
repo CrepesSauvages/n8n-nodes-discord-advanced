@@ -1,5 +1,6 @@
 # Publishes the package to npm, with a provenance attestation, on every version tag (0.1.0, no "v").
-# Requires the NPM_TOKEN repository secret. Release steps: see CONTRIBUTING.md.
+# Uses npm trusted publishing: no token, but npm accepts only this repository and this file name.
+# Release steps: see CONTRIBUTING.md.
 name: Publish
 
 on:
@@ -13,18 +14,17 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      # OIDC token that signs the provenance.
+      # OIDC token that logs in to npm and signs the provenance.
       id-token: write
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
 
       - name: Check the tag against package.json
         run: |
@@ -45,8 +45,4 @@ jobs:
 
       # Under GitHub Actions, `release` runs lint, build and then `npm publish`.
       - name: Release
-        run: |
-          npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
-          npm run release
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm run release

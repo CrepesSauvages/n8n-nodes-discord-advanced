@@ -23,7 +23,7 @@ Tried with n8n 3.6.8. Requires Node.js 22.12 or newer.
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application and its bot. A bot used by n8n only is recommended.
 2. Invite the bot to your server with the `bot` scope and the permissions below.
 3. If the trigger must read the text of messages, enable **Bot > Privileged Gateway Intents > Message Content Intent**. It is needed by default: **Read Message Content** is on. If Discord has verified your application, it must also approve this intent.
-4. Leave **Interactions Endpoint URL** empty. It has no effect in 0.1.0, but the planned buttons and commands will need it empty.
+4. Leave **Interactions Endpoint URL** empty. It has no effect yet, but the planned buttons and commands will need it empty.
 5. In n8n, create a **Discord Bot API** credential with the bot token.
 
 Buttons and slash commands are planned for 0.2.0.

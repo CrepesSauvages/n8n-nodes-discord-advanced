@@ -23,12 +23,12 @@ Tests use no network.
 
 ## Try it in n8n
 
-Test the packed package in a local n8n, with a test bot on a test server, never a bot used in production.
+Test the packed package (replace `X.Y.Z` with its version) in a local n8n, with a test bot on a test server, never a bot used in production.
 
 ```sh
 docker run -d --name n8n-dev -p 127.0.0.1:5678:5678 -v n8n_dev:/home/node/.n8n -e N8N_UNVERIFIED_PACKAGES_ENABLED=true docker.n8n.io/n8nio/n8n:3.6.8
 npm run build && npm pack
-docker cp n8n-nodes-discord-advanced-0.1.0.tgz n8n-dev:/tmp/dda.tgz
+docker cp n8n-nodes-discord-advanced-X.Y.Z.tgz n8n-dev:/tmp/dda.tgz
 docker exec n8n-dev sh -c 'mkdir -p ~/.n8n/nodes && cd ~/.n8n/nodes && npm install --legacy-peer-deps --ignore-scripts --no-audit --no-fund /tmp/dda.tgz'
 docker restart n8n-dev
 ```
@@ -61,8 +61,8 @@ With Git Bash on Windows, prefix the `docker cp` and `docker exec` commands with
 Do not run `npm run release` on your machine: it would rewrite `CHANGELOG.md` from the commits. Instead:
 
 1. Write the entry in `CHANGELOG.md`, with its date.
-2. `npm version X.Y.Z --no-git-tag-version`. It fails if `package.json` already holds that version (as for 0.1.0): skip this step then.
+2. `npm version X.Y.Z --no-git-tag-version`. It fails if `package.json` already holds that version: skip this step then.
 3. Commit.
 4. Tag without a "v" and push: `git tag X.Y.Z && git push origin main X.Y.Z`
 
-GitHub Actions publishes to npm. The repository needs the `NPM_TOKEN` secret.
+GitHub Actions publishes to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token. Do not rename `publish.yml`: npm checks the file name.
