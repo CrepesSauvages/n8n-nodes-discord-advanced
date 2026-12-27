@@ -26,10 +26,10 @@ describe('createHubApi', () => {
 	});
 
 	it('should never leak the header of a network error', async () => {
-		const brute = Object.assign(new Error('socket hang up'), {
+		const rawError = Object.assign(new Error('socket hang up'), {
 			config: { headers: { Authorization: 'Bot SECRET' } },
 		});
-		const error = await createHubApi(fakeSend(brute), 'SECRET')
+		const error = await createHubApi(fakeSend(rawError), 'SECRET')
 			.getApplicationFlags()
 			.catch((e) => e);
 		expect(JSON.stringify(error, Object.getOwnPropertyNames(error)) + error.stack).not.toContain(

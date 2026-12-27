@@ -42,7 +42,7 @@ describe('readMessageBody', () => {
 		['a list', [embed]],
 		['an object as text', JSON.stringify(embed)],
 		['a list as text', JSON.stringify([embed])],
-	])('should accept a single embed: %s', (_titre, embeds) => {
+	])('should accept a single embed: %s', (_title, embeds) => {
 		expect(read({ embeds }).embeds).toEqual([embed]);
 	});
 
@@ -66,15 +66,15 @@ describe('readMessageBody', () => {
 		['made of whitespace', { content: ' \n ' }],
 		['without a value', { content: undefined, embeds: '[]' }],
 		['null', { content: null }],
-	])('should reject a message that is %s', (_titre, params) => {
+	])('should reject a message that is %s', (_title, params) => {
 		expect(() => read(params)).toThrow('The message is empty: add some text or an embed');
 	});
 
 	it.each([
 		[0, '0'],
 		[false, 'false'],
-	])('should convert %o to text', (content, texte) => {
-		expect(read({ content }).content).toBe(texte);
+	])('should convert %o to text', (content, text) => {
+		expect(read({ content }).content).toBe(text);
 	});
 
 	it.each([{ a: 1 }, ['a']])('should reject a text that is %o', (content) => {
@@ -90,7 +90,7 @@ describe('readMessageBody', () => {
 			{ content: 'x', embedsMode: 'keep', embeds: embed },
 			{ content: 'x' },
 		],
-	])('should send only the requested fields when editing: %s', (_titre, params, fields) => {
+	])('should send only the requested fields when editing: %s', (_title, params, fields) => {
 		expect(read(params, 'edit')).toEqual({ ...fields, allowed_mentions: { parse: ['users'] } });
 	});
 

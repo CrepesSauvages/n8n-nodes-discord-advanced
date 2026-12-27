@@ -67,15 +67,15 @@ describe('sendDiscordRequest', () => {
 		['a wait of more than 60 s', [429], 61, 1],
 		['a 403', [403], 0, 1],
 		['a 401', [401], 0, 1],
-	])('should give up after %s', async (_titre, statuts, retryAfter, appels) => {
+	])('should give up after %s', async (_title, statuses, retryAfter, expectedCalls) => {
 		vi.useFakeTimers();
 		const send = fakeSend(
-			...statuts.map((statusCode) => ({ statusCode, body: { retry_after: retryAfter } })),
+			...statuses.map((statusCode) => ({ statusCode, body: { retry_after: retryAfter } })),
 		);
 		const rejection = expect(sendDiscordRequest(send, get)).rejects.toBeInstanceOf(DiscordApiError);
 		await vi.advanceTimersByTimeAsync(60_000);
 		await rejection;
-		expect(send.calls).toHaveLength(appels);
+		expect(send.calls).toHaveLength(expectedCalls);
 	});
 
 	it('should give the requested delay when it exceeds 60 s', async () => {
@@ -91,9 +91,9 @@ describe('sendDiscordRequest', () => {
 		[10008, 'Message not found'],
 		[50027, 'This interaction has expired (15 minutes). Use Message > Send instead'],
 		[10062, 'Discord no longer knows this interaction: it was not acknowledged within 3 seconds'],
-	])('should translate code %i', async (code, texte) => {
+	])('should translate code %i', async (code, text) => {
 		const error = await failure(400, { code, message: 'raw' });
-		expect(error.message).toContain(texte);
+		expect(error.message).toContain(text);
 		expect(error.message).toContain(`(Discord code ${code})`);
 		expect(error).toMatchObject({ status: 400, code });
 	});
@@ -143,8 +143,8 @@ describe('sendDiscordRequest', () => {
 	});
 
 	it('should not retry a network error without a deadline, nor copy its message', async () => {
-		const brute = Object.assign(new Error('POST /webhooks/1/TOKEN'), { code: 'ECONNRESET' });
-		const send = fakeSend(brute);
+		const rawError = Object.assign(new Error('POST /webhooks/1/TOKEN'), { code: 'ECONNRESET' });
+		const send = fakeSend(rawError);
 		const error = await sendDiscordRequest<never>(send, get).catch((e) => e);
 		expect(error).toBeInstanceOf(DiscordApiError);
 		expect(error).toMatchObject({ status: 0, code: undefined });
@@ -193,7 +193,7 @@ describe('route', () => {
 		['undefined', undefined],
 		['null', null],
 		['object', {}],
-	])('should reject a value that is not a usable ID: %s', (_titre, value) => {
+	])('should reject a value that is not a usable ID: %s', (_title, value) => {
 		expect(() => route`/channels/1/messages/${value}`).toThrow(DiscordApiError);
 	});
 
