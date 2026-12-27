@@ -9,8 +9,7 @@
 		"n8n",
 		"discord",
 		"discord-bot",
-		"trigger",
-		"slash-commands"
+		"trigger"
 	],
 	"author": {
 		"name": "CrepesSauvages",
@@ -24,7 +23,8 @@
 		"node": ">=22.12"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"!dist/**/*.tsbuildinfo"
 	],
 	"n8n": {
 		"n8nNodesApiVersion": 1,
