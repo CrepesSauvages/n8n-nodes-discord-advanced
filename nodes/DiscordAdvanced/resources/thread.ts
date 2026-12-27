@@ -106,7 +106,7 @@ const properties: INodeProperties[] = [
 				type: 'boolean',
 				default: false,
 				description:
-					'Whether the thread is archived. Reply and remove buttons before archiving: sending a message to an archived thread reopens it.',
+					'Whether the thread is archived. Send your last message before archiving: a message sent to an archived thread reopens it.',
 			},
 			{
 				displayName: 'Auto-Archive After',
