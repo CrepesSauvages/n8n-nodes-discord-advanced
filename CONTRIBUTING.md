@@ -53,7 +53,7 @@ With Git Bash on Windows, prefix the `docker cp` and `docker exec` commands with
 
 - No runtime dependency. Import `discord-api-types` with `import type` only.
 - UI text and errors in English. Code comments, test names and commit messages in French (`type: description`).
-- Never put the token in an error or a log.
+- Never put the token or message text in an error or a log.
 - Add tests with your code.
 
 ## Release
@@ -61,7 +61,7 @@ With Git Bash on Windows, prefix the `docker cp` and `docker exec` commands with
 Do not run `npm run release` on your machine: it would rewrite `CHANGELOG.md` from the commits. Instead:
 
 1. Write the entry in `CHANGELOG.md`, with its date.
-2. `npm version X.Y.Z --no-git-tag-version`
+2. `npm version X.Y.Z --no-git-tag-version`. It fails if `package.json` already holds that version (as for 0.1.0): skip this step then.
 3. Commit.
 4. Tag without a "v" and push: `git tag X.Y.Z && git push origin main X.Y.Z`
 

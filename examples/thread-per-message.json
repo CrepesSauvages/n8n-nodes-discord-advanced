@@ -4,8 +4,8 @@
 	"nodes": [
 		{
 			"parameters": {
-				"content": "## One thread per message\n\nIn the trigger, choose the **credential**, the **server** and at least one **text or announcement channel**. Without a chosen channel, messages posted in threads also start the workflow, and a thread cannot be opened inside a thread.\n\nChoose the same credential in the Discord Advanced node, then publish.",
-				"height": 260,
+				"content": "## One thread per message\n\nIn the trigger, choose the **credential**, the **server** and at least one **text or announcement channel**. Without a chosen channel, messages posted in threads also start the workflow, and a thread cannot be opened inside a thread.\n\nEnable the **Message Content Intent** of the bot, and give it the **Create Public Threads** permission.\n\nChoose the same credential in **Open Thread**, then publish.",
+				"height": 320,
 				"width": 420
 			},
 			"id": "8a1f3c52-0d4b-4c5e-9a57-2f6b1e7d9c10",
@@ -32,7 +32,7 @@
 				"channelId": { "__rl": true, "mode": "id", "value": "={{ $json.channel_id }}" },
 				"startFrom": "message",
 				"messageId": "={{ $json.id }}",
-				"name": "={{ ($json.content || '').trim().slice(0, 100) || 'New thread' }}"
+				"name": "={{ ($json.content || '').replace(/\\s+/g, ' ').trim().slice(0, 100).replace(/[\\uD800-\\uDBFF]$/, '') || 'New thread' }}"
 			},
 			"id": "f0d2a6b8-7e14-4a39-8c6d-1b5e9c4a2d73",
 			"name": "Open Thread",

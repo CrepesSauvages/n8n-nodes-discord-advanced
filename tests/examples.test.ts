@@ -12,7 +12,14 @@ const descriptions = new Map<string, INodeTypeDescription>(
 );
 const STICKY_NOTE = 'n8n-nodes-base.stickyNote';
 
+interface Workflow {
+	active: boolean;
+	nodes: ExampleNode[];
+	connections: Record<string, Record<string, Array<Array<{ node: string }>>>>;
+}
+
 interface ExampleNode {
+	name: string;
 	type: string;
 	typeVersion: number;
 	parameters: Record<string, unknown>;
@@ -26,20 +33,32 @@ const withDefaults = (properties: INodeProperties[], params: ExampleNode['parame
 	return { ...values, ...params } as Record<string, string>;
 };
 
-/** Ce qui ne correspond pas au node : un paramètre inconnu ou masqué, ou un choix absent. */
+/** Obligatoires, mais propres à chaque installation : l'utilisateur les choisit après l'import. */
+const USER_CHOICES = ['guildId'];
+
+/** Ce qui ne correspond pas au node : paramètre inconnu, masqué, manquant ou de mauvaise valeur. */
 function mistakes({ parameters }: ExampleNode, description: INodeTypeDescription): string[] {
 	const values = withDefaults(description.properties, parameters);
-	return Object.entries(parameters).flatMap(([name, value]) => {
-		const property = description.properties.find(
-			(candidate) =>
-				candidate.name === name &&
-				NodeHelpers.displayParameter(values, candidate, { typeVersion: 1 }, description),
-		);
+	const shown = description.properties.filter((property) =>
+		NodeHelpers.displayParameter(values, property, { typeVersion: 1 }, description),
+	);
+	const missing = shown
+		.filter(({ name, required }) => required && !USER_CHOICES.includes(name))
+		.filter(({ name, type }) => {
+			const value: unknown = values[name];
+			return !(type === 'resourceLocator' ? (value as { value?: unknown }).value : value);
+		})
+		.map(({ name }) => `missing parameter "${name}"`);
+	const wrong = Object.entries(parameters).flatMap(([name, value]) => {
+		const property = shown.find((candidate) => candidate.name === name);
 		if (!property) return [`unknown parameter "${name}"`];
 		if (property.type === 'resourceLocator') {
 			const { mode } = value as { mode: string };
 			const known = property.modes?.some((candidate) => candidate.name === mode);
 			return known ? [] : [`unknown mode "${mode}" for "${name}"`];
+		}
+		if (property.type === 'boolean') {
+			return typeof value === 'boolean' ? [] : [`"${name}" must be a boolean`];
 		}
 		if (!['options', 'multiOptions'].includes(property.type)) return [];
 		// Les listes chargées depuis Discord n'ont pas de choix à comparer.
@@ -50,6 +69,7 @@ function mistakes({ parameters }: ExampleNode, description: INodeTypeDescription
 			.filter((chosen) => !choices.includes(chosen))
 			.map((chosen) => `unknown option "${String(chosen)}" for "${name}"`);
 	});
+	return [...missing, ...wrong];
 }
 
 const files = readdirSync('examples').filter((file) => file.endsWith('.json'));
@@ -61,12 +81,24 @@ describe('examples', () => {
 
 	describe.each(files)('%s', (file) => {
 		const text = readFileSync(`examples/${file}`, 'utf8');
-		const workflow = () => JSON.parse(text) as { active: boolean; nodes: ExampleNode[] };
+		const workflow = () => JSON.parse(text) as Workflow;
 
 		it('devrait ne contenir ni ID Discord ni credential, et rester inactif', () => {
 			expect(text).not.toMatch(/\d{17}/);
 			expect(workflow().active).toBe(false);
 			expect(workflow().nodes.filter((node) => node.credentials)).toEqual([]);
+		});
+
+		it('devrait ne relier que des nodes existants', () => {
+			const { nodes, connections } = workflow();
+			const cited = Object.entries(connections).flatMap(([source, outputs]) => [
+				source,
+				...Object.values(outputs)
+					.flat(2)
+					.map(({ node }) => node),
+			]);
+			const names = nodes.map(({ name }) => name);
+			expect(cited.filter((name) => !names.includes(name))).toEqual([]);
 		});
 
 		it('devrait ne régler que des paramètres existants des nodes du paquet', () => {
