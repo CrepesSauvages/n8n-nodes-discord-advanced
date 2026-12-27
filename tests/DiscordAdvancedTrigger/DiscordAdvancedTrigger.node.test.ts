@@ -30,6 +30,14 @@ async function activate(fake: Fake) {
 	return response;
 }
 
+async function refused(params: Record<string, unknown>, error: string) {
+	const subscribe = vi.spyOn(Hub.prototype, 'subscribe');
+	const started = node.trigger.call(fakeTrigger({ params }).context);
+	await expect(started).rejects.toThrow(UserError);
+	await expect(started).rejects.toThrow(error);
+	expect(subscribe).not.toHaveBeenCalled();
+}
+
 async function dispatch(data: object, event = 'MESSAGE_CREATE') {
 	sockets[sockets.length - 1].receive({ op: 0, t: event, s: 2, d: data });
 	await wait(0);
@@ -163,7 +171,7 @@ describe('DiscordAdvancedTrigger', () => {
 	it('devrait proposer « All Servers » en premier, dans le trigger seulement', async () => {
 		const { context } = fakeLoadOptions('', [{ id: '1', name: 'Serveur' }]);
 		expect(await node.methods.loadOptions.getGuilds.call(context)).toEqual([
-			{ name: 'All Servers', value: '' },
+			{ name: 'All Servers', value: 'all' },
 			{ name: 'Serveur', value: '1' },
 		]);
 	});
@@ -175,29 +183,59 @@ describe('DiscordAdvancedTrigger', () => {
 		},
 	);
 
+	const notId = 'it must be a Discord ID, given as text';
+	const notBoolean = 'it must be true or false';
+
 	it.each([
-		['serveur en nombre', 'Server Name or ID', { guildId: 123 }],
-		['serveur indéfini', 'Server Name or ID', { guildId: undefined }],
-		['serveur fait d’espaces', 'Server Name or ID', { guildId: ' ' }],
-		['salon en nombre', 'Channel Names or IDs', { channelIds: [123] }],
-		['salon vide', 'Channel Names or IDs', { channelIds: [''] }],
-		['virgule en trop', 'Channel Names or IDs', { channelIds: '222,' }],
-		['texte de salons vide', 'Channel Names or IDs', { channelIds: '' }],
-		['salons indéfinis', 'Channel Names or IDs', { channelIds: undefined }],
-		['emoji en nombre', 'Emoji', { event: 'reactionAdded', emoji: 123 }],
-		['motif en nombre', 'Message Pattern', { pattern: 123 }],
+		['serveur en nombre', 'Server Name or ID', notId, { guildId: 123 }],
+		['serveur indéfini', 'Server Name or ID', notId, { guildId: undefined }],
+		['serveur fait d’espaces', 'Server Name or ID', notId, { guildId: ' ' }],
+		['serveur donné par son nom', 'Server Name or ID', notId, { guildId: 'Mon serveur' }],
+		['salon en nombre', 'Channel Names or IDs', notId, { channelIds: [123] }],
+		['salon vide', 'Channel Names or IDs', notId, { channelIds: [''] }],
+		['salon donné par son nom', 'Channel Names or IDs', notId, { channelIds: '#general' }],
+		['liste en JSON', 'Channel Names or IDs', notId, { channelIds: '["222","333"]' }],
+		['virgule en trop', 'Channel Names or IDs', notId, { channelIds: '222,' }],
+		['texte de salons vide', 'Channel Names or IDs', notId, { channelIds: '' }],
+		['salons indéfinis', 'Channel Names or IDs', notId, { channelIds: undefined }],
+		['emoji en nombre', 'Emoji', 'it must be text', { event: 'reactionAdded', emoji: 123 }],
+		['motif en nombre', 'Message Pattern', 'it must be text', { pattern: 123 }],
+		['fils indéfinis', 'Include Threads', notBoolean, { includeThreads: undefined }],
+		['bots indéfinis', 'Ignore Bots', notBoolean, { ignoreBots: undefined }],
+		['système en nombre', 'Include System Messages', notBoolean, { includeSystem: 0 }],
+		['contenu indéfini', 'Read Message Content', notBoolean, { readContent: undefined }],
+		['contenu en texte', 'Read Message Content', notBoolean, { readContent: 'false' }],
 	])(
 		'devrait refuser à l’activation un réglage inexploitable venu d’une expression : %s',
-		async (_, field, params) => {
-			const subscribe = vi.spyOn(Hub.prototype, 'subscribe');
-			const started = node.trigger.call(fakeTrigger({ params }).context);
-			await expect(started).rejects.toThrow(UserError);
-			await expect(started).rejects.toThrow(
-				`Invalid "${field}" setting: it must be text, not a number or an empty value`,
-			);
-			expect(subscribe).not.toHaveBeenCalled();
+		async (_, field, requirement, params) => {
+			await refused(params, `Invalid "${field}" setting: ${requirement}`);
 		},
 	);
+
+	it('devrait refuser un serveur vide, que l’éditeur réécrit parfois tout seul', async () => {
+		await refused({ guildId: '' }, 'Choose a server, or "All Servers"');
+	});
+
+	it('devrait refuser un serveur que n8n ne transmet pas', () => {
+		const fake = fakeTrigger();
+		fake.getNodeParameter = (_, fallback) => fallback;
+		expect(() => readSettings.call(fake.context)).toThrow('Choose a server, or "All Servers"');
+	});
+
+	it.each(['toString', 'memberJoined', undefined])(
+		'devrait refuser un événement inconnu (%o)',
+		async (event) => {
+			await refused({ event }, 'Unknown event: choose one from the list');
+		},
+	);
+
+	it('devrait livrer les événements de tous les serveurs avec « All Servers »', async () => {
+		const fake = fakeTrigger({ params: { guildId: 'all' } });
+		await activate(fake);
+		await dispatch({ ...message, id: 'm1', guild_id: '1' });
+		await dispatch({ ...message, id: 'm2', guild_id: '2' });
+		expect(fake.emit).toHaveBeenCalledTimes(2);
+	});
 
 	it('devrait accepter des salons donnés en texte par une expression', () => {
 		const { context } = fakeTrigger({ params: { channelIds: '222, 333' } });

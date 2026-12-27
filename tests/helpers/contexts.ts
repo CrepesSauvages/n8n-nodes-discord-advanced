@@ -93,7 +93,9 @@ interface FakeTrigger {
 }
 
 export function fakeTrigger(options: FakeTrigger = {}) {
-	const { params = {}, token = 'T0KEN', mode = 'trigger', workflowId = 'wf1' } = options;
+	const { token = 'T0KEN', mode = 'trigger', workflowId = 'wf1' } = options;
+	// Le serveur est obligatoire : « All Servers » sauf mention contraire.
+	const params: Record<string, unknown> = { guildId: 'all', ...options.params };
 	const fake = {
 		/** Comme n8n : lève sans valeur ni repli ; une expression peut valoir `undefined`. */
 		getNodeParameter: (name: string, fallback?: unknown) => {

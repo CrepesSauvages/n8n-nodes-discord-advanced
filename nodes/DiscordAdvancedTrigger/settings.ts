@@ -1,4 +1,5 @@
 import { UserError, type ITriggerFunctions } from 'n8n-workflow';
+import { EVENTS } from './events';
 import { properties } from './properties';
 
 export type EventName = 'messageCreated' | 'reactionAdded' | 'reactionRemoved' | 'threadCreated';
@@ -35,43 +36,59 @@ export function parsePattern(input: string): RegExp | undefined {
 	return pattern;
 }
 
-/** Un nombre a déjà perdu des chiffres d'un ID Discord. */
-function invalid(name: string): UserError {
+function invalid(name: string, requirement: string): UserError {
 	const field = properties.find((property) => property.name === name)?.displayName;
-	return new UserError(
-		`Invalid "${field}" setting: it must be text, not a number or an empty value`,
-	);
+	return new UserError(`Invalid "${field}" setting: ${requirement}`);
 }
 
 function asText(value: unknown, name: string): string {
-	if (typeof value !== 'string') throw invalid(name);
+	if (typeof value !== 'string') throw invalid(name, 'it must be text');
 	return value;
 }
 
-/** Vide, il ouvrirait le trigger à tous les serveurs ou salons. */
+/** Un nom ne correspondrait à aucun événement, et un nombre a déjà perdu des chiffres d'un ID. */
 function asId(value: unknown, name: string): string {
-	const id = asText(value, name).trim();
-	if (id === '') throw invalid(name);
+	const id = typeof value === 'string' ? value.trim() : '';
+	if (!/^\d+$/.test(id)) throw invalid(name, 'it must be a Discord ID, given as text');
 	return id;
+}
+
+/** Une expression peut donner les salons en texte, séparés par des virgules. */
+function asChannelIds(value: unknown): string[] {
+	const ids = typeof value === 'string' ? value.split(',') : value;
+	// Ni texte ni liste : `asId` le refuse.
+	return (Array.isArray(ids) ? ids : [ids]).map((id) => asId(id, 'channelIds'));
+}
+
+/** Rend '' pour tous les serveurs. */
+function asGuildId(value: unknown): string {
+	// L'éditeur réécrit de lui-même le défaut '' quand le serveur choisi sort de la liste.
+	if (value === '') throw new UserError('Choose a server, or "All Servers"');
+	return value === 'all' ? '' : asId(value, 'guildId');
 }
 
 /** Chaque valeur a un repli : n8n ne transmet pas un champ masqué. */
 export function readSettings(this: ITriggerFunctions): TriggerSettings {
-	const read = <T>(name: string, fallback: T) => this.getNodeParameter(name, fallback) as T;
-	const guildId = read<unknown>('guildId', '');
-	const channels = read<unknown>('channelIds', []);
-	const readContent = read('readContent', true);
+	const read = (name: string, fallback: unknown): unknown => this.getNodeParameter(name, fallback);
+	/** `undefined` ou le texte 'false' ouvriraient le trigger sans rien dire. */
+	const flag = (name: string, fallback: boolean): boolean => {
+		const value = read(name, fallback);
+		if (typeof value !== 'boolean') throw invalid(name, 'it must be true or false');
+		return value;
+	};
+	const event = read('event', 'messageCreated');
+	// Propriété propre : 'toString' n'est pas un événement.
+	if (typeof event !== 'string' || !Object.hasOwn(EVENTS, event)) {
+		throw new UserError('Unknown event: choose one from the list');
+	}
+	const readContent = flag('readContent', true);
 	return {
-		event: read<EventName>('event', 'messageCreated'),
-		guildId: guildId === '' ? '' : asId(guildId, 'guildId'),
-		// Une expression peut donner les salons en texte, séparés par des virgules.
-		channelIds: (Array.isArray(channels)
-			? channels
-			: asText(channels, 'channelIds').split(',')
-		).map((id) => asId(id, 'channelIds')),
-		includeThreads: read('includeThreads', true),
-		ignoreBots: read('ignoreBots', true),
-		includeSystem: read('includeSystem', false),
+		event: event as EventName,
+		guildId: asGuildId(read('guildId', '')),
+		channelIds: asChannelIds(read('channelIds', [])),
+		includeThreads: flag('includeThreads', true),
+		ignoreBots: flag('ignoreBots', true),
+		includeSystem: flag('includeSystem', false),
 		readContent,
 		// Un motif resté enregistré ne filtre pas un contenu qui n'est pas lu.
 		pattern: readContent ? parsePattern(asText(read('pattern', ''), 'pattern')) : undefined,

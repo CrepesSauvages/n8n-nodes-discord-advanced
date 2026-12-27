@@ -19,6 +19,8 @@ describe('getChannels', () => {
 		const channels = [
 			{ id: '1', type: 0, name: 'général' },
 			{ id: '2', type: 2, name: 'vocal' },
+			{ id: '7', type: 13, name: 'conférence' },
+			{ id: '8', type: 14, name: 'annuaire' },
 			{ id: '3', type: 4, name: 'catégorie' },
 			{ id: '4', type: 5, name: 'annonces' },
 			{ id: '5', type: 15, name: 'forum' },
@@ -27,16 +29,18 @@ describe('getChannels', () => {
 		const { context, request } = fakeLoadOptions('42', channels);
 		expect(await getChannels.call(context)).toEqual([
 			{ name: '#annonces', value: '4' },
+			{ name: '#conférence', value: '7' },
 			{ name: '#forum', value: '5' },
 			{ name: '#général', value: '1' },
 			{ name: '#médias', value: '6' },
+			{ name: '#vocal', value: '2' },
 		]);
 		expect(requested(request)).toMatchObject({
 			url: 'https://discord.com/api/v10/guilds/42/channels',
 		});
 	});
 
-	it.each(['', undefined])(
+	it.each(['', 'all', undefined])(
 		'devrait rendre une liste vide sans serveur choisi (%o)',
 		async (guildId) => {
 			const { context, request } = fakeLoadOptions(guildId, []);

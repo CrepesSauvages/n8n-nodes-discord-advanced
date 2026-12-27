@@ -21,6 +21,7 @@ export const properties: INodeProperties[] = [
 		name: 'guildId',
 		type: 'options',
 		typeOptions: { loadOptionsMethod: 'getGuilds' },
+		required: true,
 		default: '',
 		description:
 			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
@@ -41,7 +42,8 @@ export const properties: INodeProperties[] = [
 		type: 'boolean',
 		default: true,
 		displayOptions: showFor('messageCreated', 'reactionAdded', 'reactionRemoved'),
-		description: 'Whether to also listen to the threads of the chosen channels',
+		description:
+			'Whether to also listen to the threads of the chosen channels. Forum posts are threads: keep this on for a forum channel. Without a chosen channel, threads are always included.',
 	},
 	{
 		displayName: 'Ignore Bots',

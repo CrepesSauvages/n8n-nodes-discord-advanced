@@ -41,7 +41,7 @@ export class DiscordAdvancedTrigger implements INodeType {
 	methods = {
 		loadOptions: {
 			async getGuilds(this: ILoadOptionsFunctions) {
-				return [{ name: 'All Servers', value: '' }, ...(await getGuilds.call(this))];
+				return [{ name: 'All Servers', value: 'all' }, ...(await getGuilds.call(this))];
 			},
 			getChannels,
 		},

@@ -2,8 +2,8 @@ import type { ILoadOptionsFunctions, INodePropertyOptions } from 'n8n-workflow';
 import { route } from './http';
 import { discordApi } from './nodeApi';
 
-/** Texte, annonces, forum, médias. */
-const LISTENABLE_TYPES: readonly number[] = [0, 5, 15, 16];
+/** Texte, vocal, annonces, scène, forum, médias : tous acceptent des messages ou des fils. */
+const LISTENABLE_TYPES: readonly number[] = [0, 2, 5, 13, 15, 16];
 
 interface Named {
 	id: string;
@@ -21,7 +21,7 @@ export async function getGuilds(this: ILoadOptionsFunctions): Promise<INodePrope
 
 export async function getChannels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 	const guildId = this.getCurrentNodeParameter('guildId');
-	if (typeof guildId !== 'string' || guildId === '') return [];
+	if (typeof guildId !== 'string' || guildId === '' || guildId === 'all') return [];
 	const channels = (await discordApi.call(this, {
 		method: 'GET',
 		path: route`/guilds/${guildId}/channels`,
