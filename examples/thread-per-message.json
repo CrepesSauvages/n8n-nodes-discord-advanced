@@ -12,7 +12,7 @@
 			"name": "Setup",
 			"type": "n8n-nodes-base.stickyNote",
 			"typeVersion": 1,
-			"position": [0, -300]
+			"position": [0, -380]
 		},
 		{
 			"parameters": {

@@ -48,7 +48,7 @@ The bot needs **View Channel** on every channel it listens to or acts on. In voi
 | Thread > Create Forum Post | **Send Messages**; **Manage Threads** for tags reserved to moderators |
 | Thread > Update: **Archived** to false only, thread not locked | **Send Messages in Threads** |
 | Thread > Update: Name, Auto-Archive After, or **Archived** to true | **Send Messages in Threads** and **Manage Threads**. Discord's thread guide exempts the creator of an unlocked thread from **Manage Threads** |
-| Thread > Update: Locked, or any change to a locked thread | **Manage Threads** |
+| Thread > Update: Locked, or any change to a locked thread | **Manage Threads**. Reopening a locked thread (**Archived** to false) also needs **Send Messages in Threads** |
 | Thread > List Active | — |
 
 A dash means that Discord's documentation states no other permission.
@@ -99,7 +99,7 @@ Choose the credential in both nodes, then the server and at least one text or an
 
 **Events**
 
-- Events are lost while n8n is stopped, when Discord refuses to resume the session, and occasionally without a known reason. After an outage longer than Discord keeps the session, the events of the outage are lost. For critical uses, also read the channel from time to time.
+- Events are lost while n8n is stopped, when Discord refuses to resume the session, and occasionally without a known reason. After an outage longer than Discord keeps the session, the events of the outage are lost. In one test, two minutes offline was enough for Discord to refuse to resume the session; this is not a guaranteed duration. For critical uses, also read the channel from time to time.
 - The bot's own messages, reactions and threads are always ignored, even with **Ignore Bots** off. A workflow does not react to what another workflow of the same bot posts.
 - Discord does not say whether a removed reaction came from a bot, so **Reaction Removed** has no **Ignore Bots**. **Thread Created** has none either.
 - Direct messages are not handled.
