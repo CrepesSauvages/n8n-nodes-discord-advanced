@@ -1,4 +1,4 @@
-import type { IExecuteFunctions } from 'n8n-workflow';
+import { NodeApiError, type IExecuteFunctions, type INode, type JsonObject } from 'n8n-workflow';
 import { USER_AGENT } from '../../nodes/shared/constants';
 import { DiscordApiError } from '../../nodes/shared/errors';
 import { route, sendDiscordRequest } from '../../nodes/shared/http';
@@ -172,7 +172,12 @@ describe('discordApi et webhookApi', () => {
 			httpRequestWithAuthentication: vi.fn(async () => ({ statusCode: 200, body: 'bot' })),
 			httpRequest: vi.fn(async () => ({ statusCode: 200, body: 'webhook' })),
 		};
-		return { helpers, self: { helpers } as unknown as IExecuteFunctions };
+		const getCredentials = vi.fn(async () => ({}));
+		return {
+			helpers,
+			getCredentials,
+			self: { helpers, getCredentials } as unknown as IExecuteFunctions,
+		};
 	};
 
 	it('devrait authentifier discordApi avec le credential du bot', async () => {
@@ -192,5 +197,30 @@ describe('discordApi et webhookApi', () => {
 		expect(helpers.httpRequest).toHaveBeenCalledWith(
 			expect.objectContaining({ headers: { 'User-Agent': USER_AGENT } }),
 		);
+	});
+
+	it("devrait garder l'erreur de n8n sur le credential, sans rien envoyer", async () => {
+		const { helpers, getCredentials, self } = context();
+		getCredentials.mockRejectedValue(new Error('Credentials could not be decrypted.'));
+		await expect(discordApi.call(self, get)).rejects.toThrow('Credentials could not be decrypted.');
+		expect(helpers.httpRequestWithAuthentication).not.toHaveBeenCalled();
+	});
+
+	it('devrait donner le code système emballé par n8n, sans rien recopier d’autre', async () => {
+		const { helpers, self } = context();
+		const raw = Object.assign(new Error('socket hang up Bot SECRET'), {
+			code: 'ECONNRESET',
+			config: { headers: { Authorization: 'Bot SECRET' } },
+		});
+		helpers.httpRequestWithAuthentication.mockRejectedValue(
+			new NodeApiError({ name: 'Discord' } as INode, raw as unknown as JsonObject),
+		);
+		const error = (await discordApi.call(self, get).catch((e) => e)) as Error;
+		expect(error).toBeInstanceOf(DiscordApiError);
+		expect(error.message).toContain('(ECONNRESET)');
+		expect(JSON.stringify(error, Object.getOwnPropertyNames(error)) + error.stack).not.toContain(
+			'SECRET',
+		);
+		expect(error.cause).toBeUndefined();
 	});
 });

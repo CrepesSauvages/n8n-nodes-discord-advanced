@@ -5,6 +5,8 @@ export async function discordApi<T>(
 	this: IExecuteFunctions | ILoadOptionsFunctions,
 	request: DiscordRequest,
 ): Promise<T> {
+	// Hors du transport : une erreur de credential serait sinon prise pour une panne réseau.
+	await this.getCredentials('discordBotApi');
 	return await sendDiscordRequest<T>(
 		async (options) =>
 			await this.helpers.httpRequestWithAuthentication.call(this, 'discordBotApi', options),

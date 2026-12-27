@@ -34,8 +34,12 @@ export function route(parts: TemplateStringsArray, ...values: string[]): string 
 
 /** Seul le code système est repris : le reste de l'erreur brute contient le token. */
 function networkError(error: unknown): DiscordApiError {
-	const code = (error as { code?: unknown } | null)?.code;
-	const known = typeof code === 'string' && /^[A-Z][A-Z0-9_]+$/.test(code) ? ` (${code})` : '';
+	// n8n emballe l'erreur dans un NodeApiError : le code passe alors dans httpCode (ou cause.code).
+	const raw = error as { code?: unknown; httpCode?: unknown; cause?: { code?: unknown } } | null;
+	const code = [raw?.code, raw?.httpCode, raw?.cause?.code].find(
+		(value) => typeof value === 'string' && /^[A-Z][A-Z0-9_]+$/.test(value),
+	);
+	const known = code ? ` (${code})` : '';
 	return new DiscordApiError(`Discord request failed before a response was received${known}`, 0);
 }
 
