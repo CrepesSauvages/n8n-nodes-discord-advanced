@@ -5,5 +5,5 @@
 		"incremental": false,
 		"types": ["node", "vitest/globals"]
 	},
-	"include": ["nodes/**/*", "package.json", "tests/**/*", "vitest.config.ts"]
+	"include": ["nodes/**/*", "package.json", "tests/**/*", "vitest.config.mts"]
 }

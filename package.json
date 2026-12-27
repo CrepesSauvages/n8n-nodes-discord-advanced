@@ -13,7 +13,8 @@
 		"slash-commands"
 	],
 	"author": {
-		"name": "CrepesSauvages"
+		"name": "CrepesSauvages",
+		"email": "51673897+CrepesSauvages@users.noreply.github.com"
 	},
 	"repository": {
 		"type": "git",
