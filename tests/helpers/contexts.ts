@@ -140,7 +140,10 @@ interface FakeExecute {
 export function fakeExecute({ items, responses = [], continueOnFail = false }: FakeExecute) {
 	const send = fakeSend(...responses);
 	const context = {
-		/** Like n8n: throws without value or fallback, unwraps a locator only with `extractValue`. */
+		/**
+		 * Like n8n: throws without value or fallback, unwraps a resourceLocator only with
+		 * `extractValue`.
+		 */
 		getNodeParameter: (
 			name: string,
 			i: number,

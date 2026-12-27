@@ -60,7 +60,7 @@ export class Hub {
 	private readonly members = new Map<string, Member>();
 	private readonly seen = new SeenEvents();
 	private connection?: GatewayConnection;
-	/** Intents requested by the connection; 0 if it is stopped. */
+	/** Intents the hub asks of the connection; 0 if it is stopped. */
 	private intents = 0;
 	private botUserId = '';
 	/** A current subscriber, else the last one to leave: the connection still uses it for 30 s. */
@@ -170,7 +170,7 @@ export class Hub {
 		clearTimeout(member.timer);
 		member.pending?.resolve();
 		member.pending = undefined;
-		// n8n only wires up `emit` once `trigger()` has returned.
+		// n8n only wires up `emit` once `trigger()` has finished.
 		setImmediate(() => {
 			member.live = true;
 		});

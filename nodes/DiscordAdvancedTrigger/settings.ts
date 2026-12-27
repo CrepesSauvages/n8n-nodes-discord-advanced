@@ -90,7 +90,7 @@ export function readSettings(this: ITriggerFunctions): TriggerSettings {
 		ignoreBots: flag('ignoreBots', true),
 		includeSystem: flag('includeSystem', false),
 		readContent,
-		// A pattern left saved does not filter message content that is not read.
+		// A leftover saved pattern does not filter message content that is not read.
 		pattern: readContent ? parsePattern(asText(read('pattern', ''), 'pattern')) : undefined,
 		emoji: asText(read('emoji', ''), 'emoji'),
 	};

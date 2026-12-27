@@ -133,7 +133,7 @@ describe('DiscordAdvancedTrigger', () => {
 		expect(subscribe.mock.calls.map(([s]) => s.needsContent)).toEqual([true, false]);
 	});
 
-	it('should ignore a pattern left saved when message content is not read', async () => {
+	it('should ignore a leftover saved pattern when message content is not read', async () => {
 		const fake = fakeTrigger({ params: { readContent: false, pattern: '^x' } });
 		await activate(fake);
 		await dispatch(message);
@@ -196,7 +196,7 @@ describe('DiscordAdvancedTrigger', () => {
 		['channel given by its name', 'Channel Names or IDs', notId, { channelIds: '#general' }],
 		['list as JSON', 'Channel Names or IDs', notId, { channelIds: '["222","333"]' }],
 		['extra comma', 'Channel Names or IDs', notId, { channelIds: '222,' }],
-		['empty channel text', 'Channel Names or IDs', notId, { channelIds: '' }],
+		['empty channels text', 'Channel Names or IDs', notId, { channelIds: '' }],
 		['channels undefined', 'Channel Names or IDs', notId, { channelIds: undefined }],
 		['emoji as a number', 'Emoji', 'it must be text', { event: 'reactionAdded', emoji: 123 }],
 		['pattern as a number', 'Message Pattern', 'it must be text', { pattern: 123 }],
@@ -212,7 +212,7 @@ describe('DiscordAdvancedTrigger', () => {
 		},
 	);
 
-	it('should reject an empty server, which the editor sometimes writes on its own', async () => {
+	it('should reject an empty server, which the editor sometimes rewrites on its own', async () => {
 		await refused({ guildId: '' }, 'Choose a server, or "All Servers"');
 	});
 
@@ -242,7 +242,7 @@ describe('DiscordAdvancedTrigger', () => {
 		expect(readSettings.call(context).channelIds).toEqual(['222', '333']);
 	});
 
-	it('should open a single connection for a token pasted with spaces', async () => {
+	it('should open a single connection for a token pasted with surrounding whitespace', async () => {
 		const first = fakeTrigger({ token: ' T0KEN\n' });
 		const second = fakeTrigger({ workflowId: 'wf2' });
 		await activate(first);

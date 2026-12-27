@@ -42,7 +42,7 @@ describe('readMessageBody', () => {
 		['a list', [embed]],
 		['an object as text', JSON.stringify(embed)],
 		['a list as text', JSON.stringify([embed])],
-	])('should accept a single embed: %s', (_title, embeds) => {
+	])('should accept an embed without text: %s', (_title, embeds) => {
 		expect(read({ embeds }).embeds).toEqual([embed]);
 	});
 
@@ -127,7 +127,7 @@ describe('messageFields', () => {
 		expect(field('edit', 'allowedMentions')?.default).toEqual(['users']);
 	});
 
-	it('should show the embeds when editing only for "Replace"', () => {
+	it('should show the embeds field on edit only for "Replace"', () => {
 		expect(field('edit', 'embeds')?.displayOptions?.show).toMatchObject({
 			embedsMode: ['replace'],
 		});

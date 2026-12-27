@@ -6,7 +6,7 @@ it('should announce the repository and the version in the User-Agent', () => {
 		`DiscordBot (https://github.com/CrepesSauvages/n8n-nodes-discord-advanced, ${version})`,
 	);
 });
-it('should carry the Discord values', () => {
+it('should match the values used by Discord', () => {
 	expect(Intent).toEqual({
 		GUILDS: 1,
 		GUILD_MESSAGES: 512,

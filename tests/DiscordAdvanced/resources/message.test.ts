@@ -86,7 +86,7 @@ describe('message.removeReaction', () => {
 	it.each([
 		['👷', '%F0%9F%91%B7'],
 		['<:ok:123>', 'ok%3A123'],
-	])('should remove the %s reaction of the bot', async (emoji, encoded) => {
+	])("should remove the bot's %s reaction", async (emoji, encoded) => {
 		const { calls } = await run('removeReaction', { messageId: 'm', emoji });
 		expect(calls[0]).toMatchObject({
 			method: 'DELETE',

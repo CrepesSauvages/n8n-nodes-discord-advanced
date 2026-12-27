@@ -17,7 +17,7 @@ export { FatalGatewayError };
 
 const HELLO_TIMEOUT_MS = 30_000;
 const IDENTIFY_SPACING_MS = 5_000;
-/** Longer than the maximum spacing, otherwise a loop would pass for a session that holds. */
+/** Longer than the maximum spacing, otherwise a loop would pass for a stable session. */
 const STABLE_SESSION_MS = 600_000;
 const MAX_BACKOFF_MS = 300_000;
 const MAX_RESUME_ATTEMPTS = 3;

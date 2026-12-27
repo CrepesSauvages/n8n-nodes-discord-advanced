@@ -30,7 +30,7 @@ let realHub: Hub;
 let active: ReturnType<typeof fakeSubscriber>;
 let leave: () => void;
 
-/** Subscribes a workflow that reads message content; returns what tracks its wait. */
+/** Subscribes a workflow that reads message content; returns what is needed to track its wait. */
 function addReader(target = realHub, key = 'b') {
 	const reader = fakeSubscriber(key, { api, needsContent: true });
 	const settled = vi.fn();
@@ -91,18 +91,21 @@ describe('Hub: adding message content to a session that serves other workflows',
 			UNKNOWN,
 		],
 		['the response is unreadable', () => getGatewayBot.mockResolvedValue({}), UNKNOWN],
-	])('should keep the session and refuse only the new one if %s', async (_, arrange, text) => {
-		arrange();
-		const { settled } = addReader();
-		await wait(0);
-		expect(sockets[0].closedWith).toBeUndefined();
-		expectRefusal(settled, text);
-		sockets[0].receive(message('1'));
-		await wait(10_000);
-		expect(active.deliver.mock.calls).toEqual([[{ id: '1' }]]);
-		expect(active.fail).not.toHaveBeenCalled();
-		expect(sockets).toHaveLength(1);
-	});
+	])(
+		'should keep the session and refuse only the new subscriber if %s',
+		async (_, arrange, text) => {
+			arrange();
+			const { settled } = addReader();
+			await wait(0);
+			expect(sockets[0].closedWith).toBeUndefined();
+			expectRefusal(settled, text);
+			sockets[0].receive(message('1'));
+			await wait(10_000);
+			expect(active.deliver.mock.calls).toEqual([[{ id: '1' }]]);
+			expect(active.fail).not.toHaveBeenCalled();
+			expect(sockets).toHaveLength(1);
+		},
+	);
 
 	it('should also keep a session that is resuming', async () => {
 		getGatewayBot.mockResolvedValue(quota(50, TWENTY_HOURS));
@@ -168,7 +171,7 @@ describe('Hub: adding message content to a session that serves other workflows',
 		expect(sockets).toHaveLength(2);
 	});
 
-	it('should let the connection retry if the other workflow is still waiting for the first', async () => {
+	it('should let the connection retry if the other workflow is still waiting for its first session', async () => {
 		const target = new Hub('T0KEN', onIdle);
 		const plain = target.subscribe(fakeSubscriber('a', { api }));
 		await wait(0);

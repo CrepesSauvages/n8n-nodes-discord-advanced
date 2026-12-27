@@ -8,8 +8,8 @@ const CONTENT_FLAGS =
 const CHECK_TIMEOUT_MS = 3_000;
 
 /**
- * Returns what stands against requesting message content, if there is a clear answer. A failure or
- * a slow answer proves nothing: if the intent is missing, Discord will close with 4014.
+ * Returns why message content cannot be requested, if there is a clear answer. A failure or a slow
+ * answer proves nothing: if the intent is missing, Discord will close with 4014.
  */
 export async function checkContent(
 	api: HubApi,

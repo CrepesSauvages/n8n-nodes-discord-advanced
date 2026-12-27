@@ -18,7 +18,7 @@ describe('ParentChannels', () => {
 	});
 
 	it.each([0, 5, 13, 15])(
-		'should not take a category for a parent channel (type %i)',
+		'should not mistake a category for a parent channel (type %i)',
 		async (type) => {
 			getChannel.mockResolvedValue({ id: 'c', type, parent_id: 'cat' });
 			await expect(parents.parentOf('c', api)).resolves.toBeUndefined();

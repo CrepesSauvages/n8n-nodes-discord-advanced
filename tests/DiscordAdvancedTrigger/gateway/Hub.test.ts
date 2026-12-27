@@ -116,7 +116,7 @@ describe('Hub', () => {
 		expect(onIdle).toHaveBeenCalledTimes(1);
 	});
 
-	it('should keep the connection if a workflow comes back before 30 s', async () => {
+	it('should keep the connection if a workflow comes back within 30 s', async () => {
 		const leave = await activate(fakeSubscriber('a'));
 		leave();
 		await wait(29_999);

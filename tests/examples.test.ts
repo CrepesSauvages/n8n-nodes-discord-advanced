@@ -36,7 +36,7 @@ const withDefaults = (properties: INodeProperties[], params: ExampleNode['parame
 /** Required, but specific to each installation: the user picks them after the import. */
 const USER_CHOICES = ['guildId'];
 
-/** What does not match the node: unknown, hidden, missing or wrongly valued parameter. */
+/** What does not match the node: unknown, hidden or missing parameter, or wrong value. */
 function mistakes({ parameters }: ExampleNode, description: INodeTypeDescription): string[] {
 	const values = withDefaults(description.properties, parameters);
 	const shown = description.properties.filter((property) =>

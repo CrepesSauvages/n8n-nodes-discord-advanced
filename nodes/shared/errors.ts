@@ -37,7 +37,7 @@ function formErrors(node: unknown, path: string[] = []): string[] {
 	);
 }
 
-/** Code 0 is the generic Discord error: it tells nothing. */
+/** Code 0 is the generic Discord error: it tells us nothing. */
 export const codeSuffix = (code?: number) => (code ? ` (Discord code ${code})` : '');
 
 export function errorFromResponse(status: number, body: IDataObject): DiscordApiError {

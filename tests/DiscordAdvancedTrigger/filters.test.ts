@@ -63,7 +63,7 @@ describe('matchEvent: server, channel and thread', () => {
 		['a message from an ordinary channel', 'messageCreated', message],
 		['a reaction', 'reactionAdded', reaction],
 		['a message from a thread whose lookup fails', 'messageCreated', inThread],
-	] as const)('should not take an empty ID for "no parent": %s', async (_, event, data) => {
+	] as const)('should not mistake an empty ID for "no parent": %s', async (_, event, data) => {
 		getChannel.mockImplementation(async (id) => {
 			if (id === 'thread') throw new DiscordApiError('Missing Access', 403);
 			return { id, type: 0, parent_id: 'cat' };

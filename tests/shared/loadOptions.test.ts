@@ -77,7 +77,7 @@ describe('searchChannels', () => {
 		return fake;
 	};
 
-	it('should list the channels of all servers that accept a message', async () => {
+	it('should list the channels that accept a message, across all servers', async () => {
 		const { context: self } = context(guilds.slice(0, 2));
 		const { results } = await searchChannels.call(self);
 		expect(results).toHaveLength(8);
@@ -97,9 +97,9 @@ describe('searchChannels', () => {
 		]);
 	});
 
-	it('should filter case-insensitively, accented letters included', async () => {
+	it('should filter on part of the name, case-insensitively, accented letters included', async () => {
 		const { context: self } = context(guilds.slice(0, 1));
-		const { results } = await searchChannels.call(self, 'CAFÉ');
+		const { results } = await searchChannels.call(self, 'AFÉ');
 		expect(results).toEqual([{ name: '#café (Server 0)', value: '1' }]);
 	});
 
