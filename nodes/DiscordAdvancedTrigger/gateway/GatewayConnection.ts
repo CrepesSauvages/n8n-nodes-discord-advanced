@@ -23,6 +23,8 @@ const SESSION_LOST_CODES = [4007, 4009];
 
 const READY_TIMEOUT_MS = 30_000;
 const IDENTIFY_SPACING_MS = 5_000;
+/** Plus long que l'écart maximal, sinon une boucle passerait pour une session qui tient. */
+const STABLE_SESSION_MS = 600_000;
 const MAX_BACKOFF_MS = 300_000;
 const MAX_RESUME_ATTEMPTS = 3;
 /** Discord réinitialise le token quand le quota d'IDENTIFY est épuisé. */
@@ -74,6 +76,8 @@ export class GatewayConnection {
 	private failures = 0;
 	private resumeAttempts = 0;
 	private lastIdentifyAt = -Infinity;
+	/** Double à chaque IDENTIFY : `failures` repart de zéro à READY et n'arrête pas une boucle. */
+	private identifySpacing = IDENTIFY_SPACING_MS;
 	private reconnectTimer?: NodeJS.Timeout;
 	private readyTimer?: NodeJS.Timeout;
 	private heartbeatTimer?: NodeJS.Timeout;
@@ -93,6 +97,7 @@ export class GatewayConnection {
 	reidentify(intents: number): void {
 		this.close();
 		this.intents = intents;
+		this.identifySpacing = IDENTIFY_SPACING_MS;
 		this.schedule(0);
 	}
 
@@ -136,7 +141,7 @@ export class GatewayConnection {
 		// Horloge monotone : un réglage de l'heure système ne doit pas fausser l'écart.
 		const spacing = this.session
 			? 0
-			: this.lastIdentifyAt + IDENTIFY_SPACING_MS - performance.now();
+			: this.lastIdentifyAt + this.identifySpacing - performance.now();
 		this.reconnectTimer = setTimeout(() => void this.connect(), Math.max(delay, spacing));
 	}
 
@@ -144,7 +149,9 @@ export class GatewayConnection {
 		const generation = this.generation;
 		try {
 			if (this.session) {
-				this.resumeAttempts++;
+				const counts = this.resumeAttempts === 0 || (await this.isApiUp());
+				if (generation !== this.generation) return;
+				if (counts) this.resumeAttempts++;
 				this.openSocket(this.session.url);
 				return;
 			}
@@ -164,6 +171,19 @@ export class GatewayConnection {
 				known?.message ?? 'Unexpected error while connecting to Discord',
 				known?.status === 401 ? TOKEN_REJECTED : undefined,
 			);
+		}
+	}
+
+	/** Si l'API ne répond pas non plus, l'URL de reprise n'est pas en cause : la session est gardée. */
+	private async isApiUp(): Promise<boolean> {
+		const generation = this.generation;
+		try {
+			await this.options.api().getGatewayBot();
+			return true;
+		} catch (error) {
+			const rejected = error instanceof DiscordApiError && error.status === 401;
+			if (rejected && generation === this.generation) this.recover(error.message, TOKEN_REJECTED);
+			return false;
 		}
 	}
 
@@ -236,7 +256,12 @@ export class GatewayConnection {
 			this.send(Op.RESUME, { token, session_id: this.session.id, seq: this.seq });
 			return;
 		}
-		this.lastIdentifyAt = performance.now();
+		const now = performance.now();
+		this.identifySpacing =
+			now - this.lastIdentifyAt > STABLE_SESSION_MS
+				? IDENTIFY_SPACING_MS
+				: Math.min(MAX_BACKOFF_MS, this.identifySpacing * 2);
+		this.lastIdentifyAt = now;
 		const properties = { os: 'linux', browser: CLIENT_NAME, device: CLIENT_NAME };
 		this.send(Op.IDENTIFY, { token, intents: this.intents, properties });
 	}

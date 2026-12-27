@@ -20,6 +20,7 @@ const INITIAL_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 const RESUME_URL = 'wss://resume/?v=10&encoding=json';
 const RESUME = { op: 6, d: { token: 'T0KEN', session_id: 'S', seq: 1 } };
 const TEN_MINUTES = 600_000;
+const ONE_DAY = 86_400_000;
 
 const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const events = { onReady: vi.fn(), onDispatch: vi.fn(), onBlocked: vi.fn(), onFatal: vi.fn() };
@@ -195,14 +196,80 @@ describe('GatewayConnection', () => {
 		expect(getGatewayBot).toHaveBeenCalledTimes(2);
 	});
 
-	it('devrait espacer de plus en plus les IDENTIFY refusés avant READY', async () => {
-		let ws = await open();
-		ws.receive(HELLO);
-		for (const delay of [5000, 5000, 5000, 6000, 12_000, 24_000]) {
+	it.each<[string, (ws: FakeWebSocket) => Promise<FakeWebSocket>]>([
+		['avant READY', async (ws) => ws],
+		[
+			'juste après READY',
+			async (ws) => {
+				ws.receive(READY);
+				return ws;
+			},
+		],
+		[
+			'à la reprise qui suit READY',
+			async (ws) => {
+				ws.receive(READY);
+				ws.serverClose(4000);
+				return await nextSocket(750);
+			},
+		],
+		[
+			'juste après RESUMED',
+			async (ws) => {
+				ws.receive(READY);
+				ws.serverClose(4000);
+				const resumed = await nextSocket(750);
+				resumed.receive(RESUMED);
+				return resumed;
+			},
+		],
+	])(
+		'devrait espacer de plus en plus les IDENTIFY si chaque session est refusée %s',
+		async (_, reach) => {
+			let ws = await open();
+			ws.receive(HELLO);
+			for (const gap of [5000, 10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000]) {
+				const next = performance.now() + gap;
+				(await reach(ws)).receive({ op: 9, d: false });
+				ws = await nextSocket(next - performance.now());
+				expect(ws.sent).toEqual([identify()]);
+			}
+		},
+	);
+
+	it.each([0, 60_000, 290_000, 610_000])(
+		'devrait rester loin du quota sur 24 h si chaque session meurt après %i ms',
+		async (life) => {
+			await open();
+			while (performance.now() < ONE_DAY) {
+				const ws = sockets[sockets.length - 1];
+				ws.receive({ op: 10, d: { heartbeat_interval: ONE_DAY } });
+				ws.receive(READY);
+				await wait(life);
+				ws.receive({ op: 9, d: false });
+				await vi.advanceTimersToNextTimerAsync();
+			}
+			expect(sockets.length).toBeGreaterThan(100);
+			expect(sockets.length).toBeLessThan(400);
+		},
+	);
+
+	it("devrait revenir à 5 s d'écart après 10 min sans IDENTIFY", async () => {
+		let ws = await openReady();
+		for (const gap of [5000, 10_000]) {
 			ws.receive({ op: 9, d: false });
-			ws = await nextSocket(delay);
-			expect(ws.sent).toEqual([identify()]);
+			ws = await nextSocket(gap);
+			ws.receive(READY);
 		}
+		for (let elapsed = 0; elapsed <= TEN_MINUTES; elapsed += 40_000) {
+			await wait(40_000);
+			ws.receive(ACK);
+		}
+		ws.receive({ op: 9, d: false });
+		ws = await nextSocket(750);
+		ws.receive(READY);
+		ws.receive({ op: 9, d: false });
+		expect((await nextSocket(5000)).sent).toEqual([identify()]);
 	});
 
 	it('devrait oublier les échecs passés après chaque reprise réussie', async () => {
@@ -228,6 +295,41 @@ describe('GatewayConnection', () => {
 		expect(fresh.sent).toEqual([identify()]);
 	});
 
+	it('devrait garder la session tant que le réseau est coupé', async () => {
+		(await openReady()).serverClose(1006);
+		getGatewayBot.mockRejectedValue(new DiscordApiError('Network down', 0));
+		for (const delay of [750, 1500, 3000, 6000, 12_000]) {
+			await wait(delay);
+			sockets.at(-1)?.refuse();
+		}
+		getGatewayBot.mockResolvedValue(quota(1000));
+		const resumed = await nextSocket(24_000);
+		expect(resumed.url).toBe(RESUME_URL);
+		expect(resumed.sent).toEqual([RESUME]);
+		expect(sockets.slice(1).map(({ url }) => url)).toEqual(Array(6).fill(RESUME_URL));
+	});
+
+	it("devrait reprendre sans attendre l'API si elle seule est en panne", async () => {
+		(await openReady()).serverClose(1006);
+		getGatewayBot.mockRejectedValue(new DiscordApiError('Service down', 503));
+		await wait(750);
+		sockets.at(-1)?.refuse();
+		const resumed = await nextSocket(1500);
+		resumed.receive(RESUMED);
+		expect(connection.ready).toBe(true);
+	});
+
+	it("devrait s'arrêter si le token est refusé entre deux reprises", async () => {
+		(await openReady()).serverClose(1006);
+		getGatewayBot.mockRejectedValue(new DiscordApiError('401: Unauthorized', 401, 0));
+		await wait(750);
+		sockets.at(-1)?.refuse();
+		await wait(TEN_MINUTES);
+		expect(events.onFatal).toHaveBeenCalledTimes(1);
+		expect(events.onFatal.mock.calls[0][0].closeCode).toBe(4004);
+		expect(sockets).toHaveLength(2);
+	});
+
 	it("devrait changer d'intents sur la même connexion", async () => {
 		const ws = await openReady();
 		connection.reidentify(34305);
@@ -236,6 +338,14 @@ describe('GatewayConnection', () => {
 		expect(getGatewayBot).toHaveBeenCalledTimes(2);
 		expect(fresh.url).toBe(INITIAL_URL);
 		expect(fresh.sent).toEqual([identify(34305)]);
+	});
+
+	it("devrait garder 5 s d'écart à chaque changement d'intents demandé", async () => {
+		await openReady();
+		for (const intents of [34305, 1537, 34305]) {
+			connection.reidentify(intents);
+			expect((await nextSocket(5000)).sent).toEqual([identify(intents)]);
+		}
 	});
 
 	it('devrait repartir après un 4014, même depuis onFatal', async () => {
@@ -337,11 +447,12 @@ describe('GatewayConnection', () => {
 		expect((await nextSocket(750)).sent).toEqual([identify()]);
 	});
 
-	it.each<[string, () => Promise<unknown>]>([
-		['une attente', async () => (await openReady()).serverClose(1006)],
-		['une connexion active', openReady],
+	it.each<[string, number, () => Promise<unknown>]>([
+		['une attente', 1, async () => (await openReady()).serverClose(1006)],
+		['une connexion active', 1, openReady],
 		[
 			'la lecture de /gateway/bot',
+			1,
 			async () => {
 				getGatewayBot.mockImplementationOnce(async () => {
 					await new Promise((resolve) => setImmediate(resolve));
@@ -351,15 +462,30 @@ describe('GatewayConnection', () => {
 				await vi.advanceTimersToNextTimerAsync();
 			},
 		],
-	])('ne devrait plus rien faire après close() pendant %s', async (_, reach) => {
+		[
+			'la lecture de /gateway/bot entre deux reprises, même si elle finit par un 401',
+			2,
+			async () => {
+				(await openReady()).serverClose(1006);
+				await wait(750);
+				sockets.at(-1)?.refuse();
+				getGatewayBot.mockImplementationOnce(async () => {
+					await new Promise((resolve) => setImmediate(resolve));
+					throw new DiscordApiError('401: Unauthorized', 401, 0);
+				});
+				await vi.advanceTimersToNextTimerAsync();
+			},
+		],
+	])('ne devrait plus rien faire après close() pendant %s', async (_, reads, reach) => {
 		await reach();
-		expect(getGatewayBot).toHaveBeenCalledTimes(1);
+		expect(getGatewayBot).toHaveBeenCalledTimes(reads);
 		const before = sockets.length;
 		connection.close();
 		await wait(TEN_MINUTES);
 		expect(vi.getTimerCount()).toBe(0);
 		expect(sockets).toHaveLength(before);
 		expect(connection.ready).toBe(false);
+		expect(events.onFatal).not.toHaveBeenCalled();
 	});
 
 	it('devrait ignorer un payload illisible sans logger son contenu', async () => {
